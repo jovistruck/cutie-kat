@@ -1,0 +1,1765 @@
+package com.example.catgames
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.catgames.ui.theme.CatBrownText
+import com.example.catgames.ui.theme.CatOrange
+import com.example.catgames.ui.theme.CatOrangeDark
+import com.example.catgames.ui.theme.CatSurface
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.random.Random
+
+enum class CatTvChannel(
+    val channelNum: Int,
+    val emoji: String,
+    val title: String,
+    val screenBg: Color
+) {
+    BIRD_GARDEN(1, "🐦", "CH 1 • Bird & Tree Window", Color(0xFF81D4FA)),
+    AQUARIUM_REEF(2, "🐠", "CH 2 • Coral Reef Aquarium", Color(0xFF0288D1)),
+    MOUSE_CHASE(3, "🐭", "CH 3 • Mouse Kitchen Floor", Color(0xFFFFF3E0)),
+    BUTTERFLY_MEADOW(4, "🦋", "CH 4 • Butterfly Meadow", Color(0xFFB3E5FC))
+}
+
+enum class CatTvAntic(
+    val emoji: String,
+    val title: String,
+    val durationMs: Int
+) {
+    SLAP_SCREEN("🐾", "Slap TV", 4200),
+    MEOWY_CHATTER("😸", "Meowy Chatter", 3800),
+    COUCH_POPCORN("🍿", "Munch Popcorn", 4200),
+    PEEK_BEHIND_TV("👀", "Peek Behind TV", 4400),
+    TOP_OF_TV("📺", "Perch on TV", 4600),
+    STEP_ON_REMOTE("📱", "Step on Remote", 3800),
+    KNOCK_TV_DOWN("💥", "Knock TV Down", 6400),
+    ZOOMIES("⚡", "Zoomies", 3600),
+    ULTRA_ZOOMIES("🌪️", "Ultra Zoomies", 4800)
+}
+
+/**
+ * Holds randomized procedural parameters for the current TV broadcast so every time
+ * the user and cat watch a channel, branches, connected leaves, fish, mice, flowers,
+ * or funny cats are placed differently across X, Y, and Z-depth while keeping perspective!
+ */
+private data class LeafAttachment(
+    val tAlongBranch: Float,
+    val sideSign: Float,
+    val twigLength: Float,
+    val leafWidth: Float,
+    val leafHeight: Float,
+    val leafShade: Color
+)
+
+private data class BranchSpec(
+    val fromLeft: Boolean,
+    val startYFrac: Float,
+    val lengthFrac: Float,
+    val slopeYFrac: Float,
+    val depthScale: Float,
+    val leaves: List<LeafAttachment>
+)
+
+private data class FishSpec(
+    val color: Color,
+    val stripeColor: Color,
+    val yFrac: Float,
+    val depthScale: Float,
+    val speedMult: Float,
+    val phaseOffset: Float,
+    val swimRight: Boolean
+)
+
+private data class SeaweedSpec(
+    val xFrac: Float,
+    val heightFrac: Float,
+    val depthScale: Float,
+    val color: Color
+)
+
+private data class CheeseSpec(
+    val xFrac: Float,
+    val yFrac: Float,
+    val depthScale: Float
+)
+
+private data class FlowerSpec(
+    val xFrac: Float,
+    val stemHeightFrac: Float,
+    val leanFrac: Float,
+    val depthScale: Float,
+    val petalColor: Color
+)
+
+private data class RandomizedChannelScene(
+    val seed: Int,
+    // CH 1: Bird & Tree Window
+    val branches: List<BranchSpec>,
+    val birdBodyColor: Color,
+    val birdWingColor: Color,
+    val cloudXFracs: List<Float>,
+    // CH 2: Coral Reef Aquarium
+    val seaweeds: List<SeaweedSpec>,
+    val fishes: List<FishSpec>,
+    // CH 3: Mouse Kitchen Floor
+    val mouseHoleXFracs: List<Float>,
+    val cheeses: List<CheeseSpec>,
+    val mouseCoatColor: Color,
+    // CH 4: Butterfly Meadow
+    val flowers: List<FlowerSpec>,
+    val butterfly1Color: Color,
+    val butterfly2Color: Color
+)
+
+private fun createRandomizedChannelScene(seed: Int): RandomizedChannelScene {
+    val rng = Random(seed)
+
+    // 1. Randomized Branches with logically connected leaves along each branch in X, Y, and Z-depth
+    val leafPalette = listOf(
+        Color(0xFF2E7D32),
+        Color(0xFF388E3C),
+        Color(0xFF43A047),
+        Color(0xFF66BB6A)
+    )
+    val branches = List(3) { idx ->
+        val fromLeft = if (idx == 0) true else if (idx == 1) false else rng.nextBoolean()
+        val startYFrac = (0.24f + idx * 0.22f + rng.nextFloat() * 0.12f).coerceIn(0.20f, 0.80f)
+        val lengthFrac = 0.44f + rng.nextFloat() * 0.30f
+        val slopeYFrac = (rng.nextFloat() - 0.5f) * 0.24f
+        val depthScale = 0.78f + rng.nextFloat() * 0.42f // Z-axis perspective scale
+        val leafCount = 5 + rng.nextInt(3)
+        val leaves = List(leafCount) { lIdx ->
+            val t = (0.18f + (lIdx.toFloat() / leafCount) * 0.76f + (rng.nextFloat() - 0.5f) * 0.06f)
+                .coerceIn(0.15f, 0.96f)
+            LeafAttachment(
+                tAlongBranch = t,
+                sideSign = if (lIdx % 2 == 0) -1f else 1f,
+                twigLength = (7f + rng.nextFloat() * 5f) * depthScale,
+                leafWidth = (15f + rng.nextFloat() * 7f) * depthScale,
+                leafHeight = (9f + rng.nextFloat() * 4f) * depthScale,
+                leafShade = leafPalette[rng.nextInt(leafPalette.size)]
+            )
+        }
+        BranchSpec(
+            fromLeft = fromLeft,
+            startYFrac = startYFrac,
+            lengthFrac = lengthFrac,
+            slopeYFrac = slopeYFrac,
+            depthScale = depthScale,
+            leaves = leaves
+        )
+    }
+
+    val birdColors = listOf(
+        Color(0xFFEF5350) to Color(0xFFC62828), // Red Cardinal
+        Color(0xFF29B6F6) to Color(0xFF0277BD), // Blue Jay
+        Color(0xFFFFCA28) to Color(0xFFF57F17), // Goldfinch
+        Color(0xFF66BB6A) to Color(0xFF2E7D32)  // Green Parakeet
+    )
+    val chosenBird = birdColors[rng.nextInt(birdColors.size)]
+    val cloudXFracs = List(2) { 0.18f + it * 0.45f + rng.nextFloat() * 0.18f }
+
+    // 2. Randomized Aquarium Seaweeds & Tropical Fish
+    val seaweeds = List(5) { idx ->
+        SeaweedSpec(
+            xFrac = (0.12f + idx * 0.19f + (rng.nextFloat() - 0.5f) * 0.08f).coerceIn(0.08f, 0.92f),
+            heightFrac = 0.25f + rng.nextFloat() * 0.30f,
+            depthScale = 0.75f + rng.nextFloat() * 0.45f,
+            color = if (rng.nextBoolean()) Color(0xFF26A69A) else Color(0xFF66BB6A)
+        )
+    }
+    val fishColors = listOf(
+        Color(0xFFFF9800) to Color.White,
+        Color(0xFFFFEB3B) to Color(0xFF0288D1),
+        Color(0xFFFF4081) to Color(0xFFFFF59D),
+        Color(0xFF00E676) to Color(0xFF004D40)
+    )
+    val fishes = List(3) { idx ->
+        val pair = fishColors[(idx + rng.nextInt(fishColors.size)) % fishColors.size]
+        FishSpec(
+            color = pair.first,
+            stripeColor = pair.second,
+            yFrac = 0.25f + idx * 0.22f + (rng.nextFloat() - 0.5f) * 0.10f,
+            depthScale = 0.75f + rng.nextFloat() * 0.45f,
+            speedMult = 1f + rng.nextFloat() * 0.8f,
+            phaseOffset = rng.nextFloat(),
+            swimRight = rng.nextBoolean()
+        )
+    }
+
+    // 3. Randomized Mouse Kitchen Floor
+    val mouseHoleXFracs = listOf(
+        0.18f + rng.nextFloat() * 0.20f,
+        0.62f + rng.nextFloat() * 0.22f
+    )
+    val cheeses = List(2) { idx ->
+        CheeseSpec(
+            xFrac = 0.24f + idx * 0.42f + (rng.nextFloat() - 0.5f) * 0.14f,
+            yFrac = 0.68f + rng.nextFloat() * 0.18f,
+            depthScale = 0.82f + rng.nextFloat() * 0.35f
+        )
+    }
+    val mouseCoats = listOf(Color(0xFF9E9E9E), Color(0xFFD7CCC8), Color(0xFF8D6E63))
+
+    // 4. Randomized Butterfly Meadow
+    val petalPalette = listOf(Color(0xFFFF80AB), Color(0xFFFFD54F), Color(0xFFB388FF), Color(0xFFFF8A65))
+    val flowers = List(5) { idx ->
+        FlowerSpec(
+            xFrac = (0.14f + idx * 0.18f + (rng.nextFloat() - 0.5f) * 0.07f).coerceIn(0.10f, 0.90f),
+            stemHeightFrac = 0.26f + rng.nextFloat() * 0.26f,
+            leanFrac = (rng.nextFloat() - 0.5f) * 0.10f,
+            depthScale = 0.80f + rng.nextFloat() * 0.40f,
+            petalColor = petalPalette[rng.nextInt(petalPalette.size)]
+        )
+    }
+
+    return RandomizedChannelScene(
+        seed = seed,
+        branches = branches,
+        birdBodyColor = chosenBird.first,
+        birdWingColor = chosenBird.second,
+        cloudXFracs = cloudXFracs,
+        seaweeds = seaweeds,
+        fishes = fishes,
+        mouseHoleXFracs = mouseHoleXFracs,
+        cheeses = cheeses,
+        mouseCoatColor = mouseCoats[rng.nextInt(mouseCoats.size)],
+        flowers = flowers,
+        butterfly1Color = petalPalette[rng.nextInt(petalPalette.size)],
+        butterfly2Color = petalPalette[rng.nextInt(petalPalette.size)]
+    )
+}
+
+@Composable
+fun CatTvModeScreen(
+    catName: String,
+    primaryColor: Color,
+    secondaryColor: Color,
+    eyeColor: Color,
+    propColor: Color,
+    pawCoins: Int,
+    isSoundEnabled: Boolean,
+    onToggleSound: () -> Unit,
+    onEarnCoins: (Int) -> Unit,
+    onNavigateHome: () -> Unit,
+    onNavigatePetMode: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val scope = rememberCoroutineScope()
+    var currentChannel by remember { mutableStateOf(CatTvChannel.BIRD_GARDEN) }
+    var channelSeed by remember { mutableIntStateOf(Random.nextInt()) }
+    var currentAntic by remember { mutableStateOf<CatTvAntic?>(null) }
+    var isLampOn by remember { mutableStateOf(true) }
+    var isTvPowerOn by remember { mutableStateOf(true) }
+    var isTvKnockedDown by remember { mutableStateOf(false) }
+    var popcornLevel by remember { mutableIntStateOf(5) }
+    val anticProgress = remember { Animatable(0f) }
+
+    // Every time the user & cat watch a channel, generate a randomized scene with the same perspective & theme!
+    val randomizedScene = remember(currentChannel, channelSeed) {
+        createRandomizedChannelScene(channelSeed)
+    }
+
+    val infiniteTransition = rememberInfiniteTransition(label = "tvLoop")
+    val tvPhase by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 5200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "tvPhase"
+    )
+
+    // Cycles whether the cat turns its head to look directly at the TV screen when idle
+    val lookClock by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 7000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "lookClock"
+    )
+
+    fun switchChannel(next: CatTvChannel? = null) {
+        CatSoundEngine.playSwitchClick()
+        val channels = CatTvChannel.entries
+        currentChannel = next ?: channels[(currentChannel.ordinal + 1) % channels.size]
+        channelSeed = Random.nextInt() // Randomizes the video layout every time a channel is watched!
+        isTvKnockedDown = false
+    }
+
+    fun triggerAntic(antic: CatTvAntic) {
+        if (antic != CatTvAntic.KNOCK_TV_DOWN && isTvKnockedDown) {
+            isTvKnockedDown = false
+        }
+        currentAntic = antic
+        when (antic) {
+            CatTvAntic.SLAP_SCREEN -> CatSoundEngine.playForAction(PetAction.SCRATCH_WALL)
+            CatTvAntic.MEOWY_CHATTER -> {
+                CatSoundEngine.playMeow()
+                CatSoundEngine.playChirp()
+            }
+            CatTvAntic.COUCH_POPCORN -> {
+                if (popcornLevel > 1) popcornLevel-- else popcornLevel = 5
+                CatSoundEngine.playForAction(PetAction.FEED_FISH)
+            }
+            CatTvAntic.PEEK_BEHIND_TV -> CatSoundEngine.playMeow()
+            CatTvAntic.TOP_OF_TV -> CatSoundEngine.playForAction(PetAction.CLIMB_WALL)
+            CatTvAntic.STEP_ON_REMOTE -> {
+                switchChannel()
+                CatSoundEngine.playForAction(PetAction.JUMPING_AROUND)
+            }
+            CatTvAntic.KNOCK_TV_DOWN -> {
+                CatSoundEngine.playTvCrash()
+            }
+            CatTvAntic.ZOOMIES -> CatSoundEngine.playForAction(PetAction.JUMPING_AROUND)
+            CatTvAntic.ULTRA_ZOOMIES -> CatSoundEngine.playForAction(PetAction.ULTRA_ZOOMIES)
+        }
+        onEarnCoins(5)
+        scope.launch {
+            anticProgress.snapTo(0f)
+            anticProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = antic.durationMs, easing = LinearEasing)
+            )
+            if (currentAntic == antic) {
+                currentAntic = null
+                if (antic == CatTvAntic.KNOCK_TV_DOWN) {
+                    isTvKnockedDown = false
+                }
+            }
+        }
+    }
+
+    // Autonomous funny TV antics every few seconds when idle so the cat naturally reacts to the TV!
+    LaunchedEffect(currentAntic, isTvPowerOn) {
+        if (currentAntic == null && isTvPowerOn) {
+            delay(5800L)
+            if (currentAntic == null && isTvPowerOn) {
+                val randomAntic = CatTvAntic.entries.random()
+                triggerAntic(randomAntic)
+            }
+        }
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(Color(0xFFFDF6EC))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        // 1. TOP NAVIGATION & STATUS BAR (All buttons & Paw Coins have clear emojis!)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .border(2.dp, CatOrangeDark, CircleShape)
+                        .clickable(role = Role.Button, onClick = onNavigateHome),
+                    shape = CircleShape,
+                    color = CatSurface,
+                    shadowElevation = 3.dp
+                ) {
+                    Text(
+                        text = "🏠 Home",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp,
+                        color = CatBrownText,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                    )
+                }
+
+                Surface(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .border(2.dp, CatOrangeDark, CircleShape)
+                        .clickable(role = Role.Button, onClick = onNavigatePetMode),
+                    shape = CircleShape,
+                    color = CatSurface,
+                    shadowElevation = 3.dp
+                ) {
+                    Text(
+                        text = "🏡 Pet Mode",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp,
+                        color = CatBrownText,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                    )
+                }
+
+                Surface(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .border(2.dp, CatOrangeDark, CircleShape)
+                        .clickable(role = Role.Button, onClick = onToggleSound),
+                    shape = CircleShape,
+                    color = if (isSoundEnabled) CatSurface else Color(0xFFCFD8DC),
+                    shadowElevation = 3.dp
+                ) {
+                    Text(
+                        text = if (isSoundEnabled) "🔊 Sound ON" else "🔇 Muted",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp,
+                        color = CatBrownText,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.width(8.dp))
+
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = Color(0xFFFFF8E1),
+                modifier = Modifier.border(1.5.dp, Color(0xFFFFB300), RoundedCornerShape(16.dp))
+            ) {
+                Text(
+                    text = "🐾 $pawCoins Coins",
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 13.sp,
+                    color = CatBrownText,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        // 2. LOGICAL CHANNEL SELECTOR BAR (with emojis & instant scene randomization on every watch!)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            CatTvChannel.entries.forEach { channel ->
+                val selected = currentChannel == channel && isTvPowerOn
+                Surface(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(16.dp))
+                        .border(
+                            width = 1.5.dp,
+                            color = if (selected) CatOrangeDark else Color(0xFFD7CCC8),
+                            shape = RoundedCornerShape(16.dp)
+                        )
+                        .clickable {
+                            isTvPowerOn = true
+                            switchChannel(channel)
+                        },
+                    shape = RoundedCornerShape(16.dp),
+                    color = if (selected) CatOrange else CatSurface
+                ) {
+                    Text(
+                        text = "${channel.emoji} ${channel.title}",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp,
+                        color = if (selected) Color.White else CatBrownText,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                    )
+                }
+            }
+
+            // Button to re-randomize the current channel's scene anytime
+            Surface(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(16.dp))
+                    .border(1.5.dp, CatOrangeDark, RoundedCornerShape(16.dp))
+                    .clickable {
+                        CatSoundEngine.playSwitchClick()
+                        channelSeed = Random.nextInt()
+                    },
+                shape = RoundedCornerShape(16.dp),
+                color = Color(0xFFFFF8E1)
+            ) {
+                Text(
+                    text = "🎲 New Episode",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.sp,
+                    color = CatBrownText,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        // 3. INTERACTIVE LIVING ROOM TV STAGE (Uses BoxWithConstraints for exact prop-to-cat alignment!)
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .clip(RoundedCornerShape(28.dp))
+                .border(3.dp, CatOrange.copy(alpha = 0.45f), RoundedCornerShape(28.dp))
+                .pointerInput(isLampOn, isTvPowerOn, currentChannel) {
+                    detectTapGestures { tap ->
+                        val nx = tap.x / size.width.coerceAtLeast(1).toFloat()
+                        val ny = tap.y / size.height.coerceAtLeast(1).toFloat()
+                        when {
+                            // 1. Tap Floor Lamp on Left (nx in 0.04..0.20, ny in 0.20..0.70) -> Toggle Lamp ON/OFF
+                            nx in 0.04f..0.20f && ny in 0.20f..0.70f -> {
+                                isLampOn = !isLampOn
+                                CatSoundEngine.playSwitchClick()
+                            }
+                            // 2. Tap TV Power Button (bottom right corner of TV bezel) -> Toggle TV Power
+                            nx in 0.70f..0.79f && ny in 0.46f..0.54f -> {
+                                isTvPowerOn = !isTvPowerOn
+                                CatSoundEngine.playSwitchClick()
+                            }
+                            // 3. Tap TV Screen (nx in 0.23..0.77, ny in 0.16..0.52) -> Slap Screen!
+                            nx in 0.23f..0.77f && ny in 0.16f..0.52f -> {
+                                if (!isTvPowerOn) {
+                                    isTvPowerOn = true
+                                    CatSoundEngine.playSwitchClick()
+                                } else {
+                                    triggerAntic(CatTvAntic.SLAP_SCREEN)
+                                }
+                            }
+                            // 4. Tap Popcorn Bowl on Floor (left-center floor nx in 0.14..0.34, ny in 0.72..0.96) -> Munch Popcorn!
+                            nx in 0.14f..0.34f && ny in 0.72f..0.96f -> {
+                                triggerAntic(CatTvAntic.COUCH_POPCORN)
+                            }
+                            // 5. Tap Remote Control on Floor (right-center floor nx in 0.66..0.86, ny in 0.72..0.96) -> Step on Remote!
+                            nx in 0.66f..0.86f && ny in 0.72f..0.96f -> {
+                                triggerAntic(CatTvAntic.STEP_ON_REMOTE)
+                            }
+                            else -> {
+                                triggerAntic(CatTvAntic.MEOWY_CHATTER)
+                            }
+                        }
+                    }
+                }
+        ) {
+            val stageW = maxWidth.value
+            val stageH = maxHeight.value
+            val p = anticProgress.value
+            val baseFloorY = (stageH * 0.36f - 64f).coerceAtLeast(24f)
+
+            // Calculate TV tilt/fall angle when the cat knocks the TV down!
+            val tvKnockFallProgress = if (currentAntic == CatTvAntic.KNOCK_TV_DOWN) {
+                when {
+                    p < 0.28f -> sin((p / 0.28f) * PI.toFloat() * 4f) * 0.12f // Shove wobble
+                    p < 0.44f -> ((p - 0.28f) / 0.16f).coerceIn(0f, 1f)       // Tips & crashes down flat!
+                    p < 0.76f -> 1f                                            // Lying flat, cracking & glitching!
+                    p < 0.96f -> {
+                        // The TV comes up by itself! Smooth self-righting with spring bounce
+                        val riseT = (p - 0.76f) / 0.20f
+                        val back = 1f - riseT
+                        (back - sin(riseT * PI.toFloat()) * 0.14f).coerceIn(0f, 1f)
+                    }
+                    else -> 0f                                                 // Fully upright & recovered by itself!
+                }
+            } else {
+                0f
+            }
+
+            // Compute EXACT Aligned Cat Position & Articulation Pose relative to stageW & stageH!
+            val catPose: CatArticulationPose = when (currentAntic) {
+                CatTvAntic.SLAP_SCREEN -> {
+                    // Aligned directly on the media stand in front of the TV screen (y = 0.36h..0.52h), batting at the screen!
+                    val targetX = sin(tvPhase * PI.toFloat() * 2f) * (stageW * 0.14f)
+                    val pawCycle = sin(p * PI.toFloat() * 14f)
+                    CatArticulationPose(
+                        offsetXDp = targetX,
+                        offsetYDp = -stageH * 0.11f - abs(sin(p * PI.toFloat() * 6f)) * 12f,
+                        bodyStretch = 0.22f,
+                        spineArch = 0.25f,
+                        headTiltDeg = pawCycle * 10f,
+                        frontLeftPawLift = ((pawCycle + 1f) * 0.5f).coerceIn(0.25f, 1f),
+                        frontRightPawLift = ((1f - pawCycle) * 0.5f).coerceIn(0.25f, 1f),
+                        frontLeftLegDeg = -40f * pawCycle,
+                        frontRightLegDeg = 40f * pawCycle,
+                        tailPhase = p * PI.toFloat() * 14f,
+                        tailExcitement = 1.6f,
+                        eyeState = CatEyeState.WIDE_PLAYFUL,
+                        showClaws = true,
+                        lookingAtScreen = p in 0.20f..0.80f
+                    )
+                }
+
+                CatTvAntic.MEOWY_CHATTER -> {
+                    // Crouched on the rug chattering "meowy chatter" with rapid jaw & ear twitches, alternating looking at TV and you!
+                    val chatter = abs(sin(p * PI.toFloat() * 22f))
+                    CatArticulationPose(
+                        offsetXDp = sin(p * PI.toFloat() * 24f) * 3f,
+                        offsetYDp = baseFloorY + 6f,
+                        spineArch = -0.32f,
+                        bodyStretch = 0.14f,
+                        headDipY = 6f,
+                        earTwitchDeg = sin(p * PI.toFloat() * 20f) * 10f,
+                        mouthOpen = chatter * 0.90f,
+                        tailPhase = p * PI.toFloat() * 16f,
+                        tailExcitement = 1.8f,
+                        eyeState = CatEyeState.WIDE_PLAYFUL,
+                        lookingAtScreen = (p % 0.5f) > 0.28f
+                    )
+                }
+
+                CatTvAntic.COUCH_POPCORN -> {
+                    // Aligned directly beside the Popcorn Bowl at x = 0.24 * w (-0.26 * stageW from center), dipping head into the popcorn!
+                    val munch = abs(sin(p * PI.toFloat() * 12f))
+                    CatArticulationPose(
+                        offsetXDp = -stageW * 0.22f,
+                        offsetYDp = baseFloorY + 4f,
+                        headDipY = 22f + 8f * munch,
+                        headReachX = -14f,
+                        frontLeftPawLift = 0.50f * munch,
+                        mouthOpen = munch * 0.85f,
+                        tailPhase = p * PI.toFloat() * 8f,
+                        eyeState = CatEyeState.HAPPY_CLOSED
+                    )
+                }
+
+                CatTvAntic.PEEK_BEHIND_TV -> {
+                    // Aligned directly behind the right edge of the TV (tvRight = +0.27 * stageW), leaning its head & paw out from BEHIND the TV!
+                    val peekExtend = sin(p * PI.toFloat()).coerceIn(0f, 1f)
+                    CatArticulationPose(
+                        offsetXDp = stageW * (0.20f + 0.09f * peekExtend),
+                        offsetYDp = -stageH * 0.14f,
+                        bodyRotationDeg = 26f * peekExtend,
+                        headReachX = 18f * peekExtend,
+                        headTiltDeg = 18f * peekExtend,
+                        earTwitchDeg = sin(p * PI.toFloat() * 10f) * 9f,
+                        frontRightPawLift = 0.65f * peekExtend,
+                        frontRightLegDeg = 35f * peekExtend,
+                        tailPhase = p * PI.toFloat() * 10f,
+                        eyeState = CatEyeState.WIDE_PLAYFUL
+                    )
+                }
+
+                CatTvAntic.TOP_OF_TV -> {
+                    // Aligned directly on top of the flat-screen TV bezel (tvTop = 0.16h -> -0.34 * stageH), dangling paw down at the screen!
+                    val climbArc = when {
+                        p < 0.20f -> p / 0.20f
+                        p < 0.82f -> 1f
+                        else -> (1f - p) / 0.18f
+                    }
+                    val swatDown = abs(sin(p * PI.toFloat() * 10f))
+                    CatArticulationPose(
+                        offsetXDp = sin(p * PI.toFloat() * 2f) * (stageW * 0.08f) * climbArc,
+                        offsetYDp = baseFloorY - (baseFloorY + stageH * 0.29f) * climbArc,
+                        headDipY = 20f * climbArc,
+                        headTiltDeg = sin(p * PI.toFloat() * 6f) * 12f,
+                        frontRightPawLift = 0.80f * swatDown,
+                        frontRightLegDeg = 32f * swatDown,
+                        tailPhase = p * PI.toFloat() * 10f,
+                        tailExcitement = 1.4f,
+                        eyeState = CatEyeState.WIDE_PLAYFUL
+                    )
+                }
+
+                CatTvAntic.STEP_ON_REMOTE -> {
+                    // Aligned directly ON TOP of the TV Remote Control at x = 0.76 * w (+0.26 * stageW from center), stomping the remote buttons!
+                    val stomp = abs(sin(p * PI.toFloat() * 8f))
+                    CatArticulationPose(
+                        offsetXDp = stageW * 0.26f,
+                        offsetYDp = baseFloorY + 6f - stomp * 18f,
+                        spineArch = 0.40f * stomp,
+                        headDipY = 14f,
+                        frontLeftPawLift = stomp * 0.75f,
+                        frontRightPawLift = (1f - stomp) * 0.75f,
+                        earTwitchDeg = 12f * stomp,
+                        tailPhase = p * PI.toFloat() * 14f,
+                        tailExcitement = 1.7f,
+                        eyeState = CatEyeState.WIDE_PLAYFUL
+                    )
+                }
+
+                CatTvAntic.KNOCK_TV_DOWN -> {
+                    // Phase 1 (p < 0.28): Cat leaps onto stand and shoves TV hard with both paws
+                    // Phase 2 (p in 0.28..0.76): Cat jumps back to rug startled, watching TV crack and glitch
+                    // Phase 3 (p in 0.76..0.96): Cat watches TV come up by itself in amazement!
+                    // Phase 4 (p >= 0.96): Cat does a happy little hop on rug as TV recovers upright!
+                    when {
+                        p < 0.28f -> {
+                            val shove = sin((p / 0.28f) * PI.toFloat())
+                            CatArticulationPose(
+                                offsetXDp = -stageW * 0.06f,
+                                offsetYDp = -stageH * 0.12f * shove,
+                                bodyRotationDeg = 16f * shove,
+                                bodyStretch = 0.26f * shove,
+                                frontLeftPawLift = 0.90f,
+                                frontRightPawLift = 0.90f,
+                                frontLeftLegDeg = 45f,
+                                frontRightLegDeg = 45f,
+                                tailPhase = p * 20f,
+                                tailExcitement = 2.0f,
+                                eyeState = CatEyeState.WIDE_PLAYFUL,
+                                showClaws = true
+                            )
+                        }
+                        p < 0.76f -> {
+                            val startledHop = if (p < 0.46f) sin(((p - 0.28f) / 0.18f) * PI.toFloat()) * 36f else 0f
+                            CatArticulationPose(
+                                offsetXDp = -stageW * 0.18f,
+                                offsetYDp = baseFloorY - startledHop,
+                                spineArch = 0.55f,
+                                headTiltDeg = 16f,
+                                earTwitchDeg = 14f,
+                                tailPhase = p * 22f,
+                                tailExcitement = 2.0f,
+                                eyeState = CatEyeState.WIDE_PLAYFUL,
+                                lookingAtScreen = true
+                            )
+                        }
+                        p < 0.96f -> {
+                            // Watching TV stand back up by itself!
+                            CatArticulationPose(
+                                offsetXDp = -stageW * 0.16f,
+                                offsetYDp = baseFloorY,
+                                spineArch = 0.25f,
+                                headTiltDeg = sin(p * PI.toFloat() * 8f) * 12f,
+                                headDipY = -8f,
+                                tailPhase = p * 16f,
+                                tailExcitement = 1.5f,
+                                eyeState = CatEyeState.WIDE_PLAYFUL,
+                                lookingAtScreen = true
+                            )
+                        }
+                        else -> {
+                            // Happy hop as TV recovers upright
+                            val hop = sin(((p - 0.96f) / 0.04f) * PI.toFloat()) * 12f
+                            CatArticulationPose(
+                                offsetXDp = -stageW * 0.16f,
+                                offsetYDp = baseFloorY - hop,
+                                spineArch = 0.3f,
+                                headTiltDeg = 0f,
+                                frontLeftPawLift = 0.4f,
+                                frontRightPawLift = 0.4f,
+                                tailPhase = p * 12f,
+                                tailExcitement = 1.3f,
+                                eyeState = CatEyeState.HAPPY_CLOSED
+                            )
+                        }
+                    }
+                }
+
+                CatTvAntic.ZOOMIES -> {
+                    // Fast playful zoomie leaps across the TV lounge
+                    val jumpArc = abs(sin(p * PI.toFloat() * 3f))
+                    val jumpDir = cos(p * PI.toFloat() * 3f)
+                    CatArticulationPose(
+                        offsetXDp = sin(p * PI.toFloat() * 2f) * (stageW * 0.28f),
+                        offsetYDp = baseFloorY - jumpArc * (stageH * 0.28f),
+                        bodyRotationDeg = jumpDir * 18f,
+                        spineArch = if (jumpArc > 0.4f) -0.35f else 0.4f,
+                        bodyStretch = 0.28f * jumpArc,
+                        frontLeftLegDeg = -45f * jumpArc,
+                        frontRightLegDeg = -30f * jumpArc,
+                        backLeftLegDeg = 45f * jumpArc,
+                        backRightLegDeg = 35f * jumpArc,
+                        tailPhase = p * 18f,
+                        tailExcitement = 1.8f,
+                        eyeState = CatEyeState.WIDE_PLAYFUL
+                    )
+                }
+
+                CatTvAntic.ULTRA_ZOOMIES -> {
+                    // ULTRA ZOOMIES: Cat goes so completely crazy ricocheting off walls & ceiling that it can't even see where it's going!
+                    val zoomX = sin(p * PI.toFloat() * 9f) * (stageW * 0.38f)
+                    val zoomY = baseFloorY - abs(sin(p * PI.toFloat() * 7f)) * (stageH * 0.62f)
+                    val spinDeg = p * 1440f + sin(p * PI.toFloat() * 16f) * 35f
+                    val flail = sin(p * PI.toFloat() * 28f)
+                    CatArticulationPose(
+                        offsetXDp = zoomX,
+                        offsetYDp = zoomY,
+                        bodyRotationDeg = spinDeg,
+                        spineArch = flail * 0.55f,
+                        bodyStretch = 0.34f,
+                        headTiltDeg = -flail * 28f,
+                        earTwitchDeg = flail * 24f,
+                        frontLeftPawLift = 0.95f,
+                        frontRightPawLift = 0.95f,
+                        frontLeftLegDeg = -55f + flail * 45f,
+                        frontRightLegDeg = 55f - flail * 45f,
+                        backLeftLegDeg = 60f * flail,
+                        backRightLegDeg = -60f * flail,
+                        tailPhase = p * 42f,
+                        tailExcitement = 2.4f,
+                        eyeState = CatEyeState.BLIND_CRAZY_ZOOMIES,
+                        mouthOpen = 1f,
+                        showClaws = true
+                    )
+                }
+
+                null -> {
+                    // Idle TV watcher pose on the rug: alternates between turning its head to look at the TV and looking back at you!
+                    val track = sin(tvPhase * PI.toFloat() * 2f)
+                    val isWatchingTv = lookClock in 0.25f..0.78f && isTvPowerOn
+                    CatArticulationPose(
+                        offsetXDp = track * 10f,
+                        offsetYDp = baseFloorY + 4f,
+                        headTiltDeg = track * 9f,
+                        headReachX = track * 6f,
+                        earTwitchDeg = cos(tvPhase * PI.toFloat() * 4f) * 4f,
+                        tailPhase = tvPhase * PI.toFloat() * 4f,
+                        eyeState = CatEyeState.WIDE_PLAYFUL,
+                        lookingAtScreen = isWatchingTv
+                    )
+                }
+            }
+
+            // LAYER 1: TV Lounge Wall, Floor, Rug & Lamp (drawn behind everything)
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val w = size.width
+                val h = size.height
+                val floorTop = h * 0.70f
+                drawTvLoungeRoomBase(
+                    w = w,
+                    h = h,
+                    floorTop = floorTop,
+                    isLampOn = isLampOn,
+                    propColor = propColor
+                )
+            }
+
+            // LAYER 2A: If the cat is PEEKING BEHIND THE TV, draw the cat BEFORE the TV & Stand so its body is literally behind the TV!
+            if (currentAntic == CatTvAntic.PEEK_BEHIND_TV) {
+                RealisticCatView(
+                    primaryColor = primaryColor,
+                    secondaryColor = secondaryColor,
+                    eyeColor = eyeColor,
+                    pose = catPose,
+                    modifier = Modifier
+                        .size(150.dp)
+                        .align(Alignment.Center)
+                        .offset {
+                            IntOffset(
+                                x = catPose.offsetXDp.dp.roundToPx(),
+                                y = catPose.offsetYDp.dp.roundToPx()
+                            )
+                        }
+                        .clickable {
+                            val nextAntic = CatTvAntic.entries.random()
+                            triggerAntic(nextAntic)
+                        }
+                )
+            }
+
+            // LAYER 3: Media Console Stand & Widescreen Flat-Panel TV (with randomized broadcast & Knock-Down physics!)
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val w = size.width
+                val h = size.height
+                val floorTop = h * 0.70f
+                drawTvAndStand(
+                    w = w,
+                    h = h,
+                    floorTop = floorTop,
+                    isTvPowerOn = isTvPowerOn,
+                    tvKnockFallProgress = tvKnockFallProgress,
+                    currentAntic = currentAntic,
+                    anticProgress = p,
+                    channel = currentChannel,
+                    scene = randomizedScene,
+                    tvPhase = tvPhase
+                )
+            }
+
+            // LAYER 2B: For all other actions, draw the Cat in front of the TV & Stand!
+            if (currentAntic != CatTvAntic.PEEK_BEHIND_TV) {
+                RealisticCatView(
+                    primaryColor = primaryColor,
+                    secondaryColor = secondaryColor,
+                    eyeColor = eyeColor,
+                    pose = catPose,
+                    modifier = Modifier
+                        .size(150.dp)
+                        .align(Alignment.Center)
+                        .offset {
+                            IntOffset(
+                                x = catPose.offsetXDp.dp.roundToPx(),
+                                y = catPose.offsetYDp.dp.roundToPx()
+                            )
+                        }
+                        .clickable {
+                            val nextAntic = CatTvAntic.entries.random()
+                            triggerAntic(nextAntic)
+                        }
+                )
+            }
+
+            // LAYER 4: Foreground Props (Popcorn Bowl, Remote Control, Paw-Slap Ripples, Ultra Zoomies streaks, & Lamp Dimming)
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val w = size.width
+                val h = size.height
+                val floorTop = h * 0.70f
+                drawTvForegroundProps(
+                    w = w,
+                    h = h,
+                    floorTop = floorTop,
+                    popcornLevel = popcornLevel,
+                    currentAntic = currentAntic,
+                    anticProgress = p,
+                    tvPhase = tvPhase,
+                    isLampOn = isLampOn
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        // 4. FUNNY TV ANTICS BAR (Every button has an emoji!)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            CatTvAntic.entries.forEach { antic ->
+                val isSelected = currentAntic == antic
+                Surface(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(18.dp))
+                        .border(
+                            width = 1.5.dp,
+                            color = if (isSelected) CatOrangeDark else Color(0xFFFFCC99),
+                            shape = RoundedCornerShape(18.dp)
+                        )
+                        .clickable { triggerAntic(antic) },
+                    shape = RoundedCornerShape(18.dp),
+                    color = if (isSelected) CatOrange else CatSurface
+                ) {
+                    Text(
+                        text = "${antic.emoji} ${antic.title}",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isSelected) Color.White else CatBrownText,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun DrawScope.drawTvLoungeRoomBase(
+    w: Float,
+    h: Float,
+    floorTop: Float,
+    isLampOn: Boolean,
+    propColor: Color
+) {
+    // 1. Cozy Home Theater Wall & Wooden Acoustic Slat Panels behind the TV
+    drawRect(
+        color = Color(0xFFF5E6D3),
+        topLeft = Offset.Zero,
+        size = Size(w, floorTop)
+    )
+    val slatLeft = w * 0.18f
+    val slatRight = w * 0.82f
+    var sx = slatLeft
+    while (sx <= slatRight) {
+        drawLine(
+            color = Color(0xFFD7B377).copy(alpha = 0.45f),
+            start = Offset(sx, 0f),
+            end = Offset(sx, floorTop),
+            strokeWidth = 6f
+        )
+        sx += 18f
+    }
+
+    // 2. Interactive Standing Floor Lamp on Left (Tap to switch ON/OFF)
+    val lampX = w * 0.11f
+    val lampBaseY = floorTop - 4f
+    val lampTopY = h * 0.22f
+    if (isLampOn) {
+        val cone = Path().apply {
+            moveTo(lampX - 18f, lampTopY + 26f)
+            lineTo(lampX + 18f, lampTopY + 26f)
+            lineTo(lampX + 56f, floorTop)
+            lineTo(lampX - 56f, floorTop)
+            close()
+        }
+        drawPath(cone, color = Color(0xFFFFF59D).copy(alpha = 0.34f))
+        drawCircle(Color(0xFFFFF59D).copy(alpha = 0.42f), radius = 32f, center = Offset(lampX, lampTopY + 18f))
+    }
+    drawLine(Color(0xFFB8860B), Offset(lampX, lampTopY + 20f), Offset(lampX, lampBaseY), strokeWidth = 6f)
+    drawOval(Color(0xFFB8860B), Offset(lampX - 22f, lampBaseY - 6f), Size(44f, 12f))
+    val shade = Path().apply {
+        moveTo(lampX - 18f, lampTopY)
+        lineTo(lampX + 18f, lampTopY)
+        lineTo(lampX + 28f, lampTopY + 28f)
+        lineTo(lampX - 28f, lampTopY + 28f)
+        close()
+    }
+    drawPath(shade, color = if (isLampOn) Color(0xFFFFF8E1) else Color(0xFFB0BEC5))
+    drawPath(shade, color = Color(0xFFE65100), style = Stroke(width = 3f))
+
+    // 3. Hardwood Floor & Plush Viewing Rug
+    drawRect(Color(0xFFD7A86E), Offset(0f, floorTop), Size(w, h - floorTop))
+    val floorH = h - floorTop
+    for (r in 1..4) {
+        val py = floorTop + floorH * (r / 4.5f)
+        drawLine(Color(0xFFB8864B), Offset(0f, py), Offset(w, py), strokeWidth = 3f)
+    }
+    val rugW = w * 0.68f
+    val rugH = floorH * 0.68f
+    val rugLeft = (w - rugW) / 2f
+    val rugTop = floorTop + floorH * 0.16f
+    drawOval(propColor.copy(alpha = 0.85f), Offset(rugLeft, rugTop), Size(rugW, rugH))
+    drawOval(
+        Color.White.copy(alpha = 0.38f),
+        Offset(rugLeft + rugW * 0.08f, rugTop + rugH * 0.14f),
+        Size(rugW * 0.84f, rugH * 0.72f),
+        style = Stroke(width = 4f)
+    )
+}
+
+private fun DrawScope.drawTvAndStand(
+    w: Float,
+    h: Float,
+    floorTop: Float,
+    isTvPowerOn: Boolean,
+    tvKnockFallProgress: Float,
+    currentAntic: CatTvAntic?,
+    anticProgress: Float,
+    channel: CatTvChannel,
+    scene: RandomizedChannelScene,
+    tvPhase: Float
+) {
+    // 1. Wooden Media Console / Entertainment Stand
+    val standW = w * 0.56f
+    val standH = h * 0.16f
+    val standLeft = (w - standW) / 2f
+    val standTop = floorTop - standH
+    drawRoundRect(Color(0xFF6D4C41), Offset(standLeft, standTop), Size(standW, standH), CornerRadius(10f, 10f))
+    drawRoundRect(Color(0xFF4E342E), Offset(standLeft + 10f, standTop + 10f), Size(standW * 0.44f, standH - 20f), CornerRadius(6f, 6f))
+    drawRoundRect(Color(0xFF4E342E), Offset(standLeft + standW * 0.52f, standTop + 10f), Size(standW * 0.44f, standH - 20f), CornerRadius(6f, 6f))
+    drawLine(Color(0xFF3E2723), Offset(standLeft + 18f, floorTop - 4f), Offset(standLeft + 12f, floorTop + 8f), strokeWidth = 7f, cap = StrokeCap.Round)
+    drawLine(Color(0xFF3E2723), Offset(standLeft + standW - 18f, floorTop - 4f), Offset(standLeft + standW - 12f, floorTop + 8f), strokeWidth = 7f, cap = StrokeCap.Round)
+
+    // 2. Large Widescreen Flat-Panel TV on Stand (Supports tipping & crashing down when KNOCK_TV_DOWN is triggered!)
+    val tvW = w * 0.54f
+    val tvH = h * 0.36f
+    val tvLeft = (w - tvW) / 2f
+    val tvTop = standTop - tvH - 12f
+
+    // Pivot at the bottom pedestal of the TV so when knocked down it tips & crashes onto the media console!
+    val pivotX = w * 0.50f
+    val pivotY = standTop - 2f
+    val tiltDeg = tvKnockFallProgress * 78f
+    val squashY = 1f - tvKnockFallProgress * 0.55f
+
+    val isGlitching = currentAntic == CatTvAntic.KNOCK_TV_DOWN && anticProgress in 0.36f..0.85f
+    val showCracks = currentAntic == CatTvAntic.KNOCK_TV_DOWN && anticProgress > 0.38f
+
+    withTransform({
+        translate(left = tvKnockFallProgress * 22f, top = tvKnockFallProgress * 18f)
+        rotate(degrees = tiltDeg, pivot = Offset(pivotX, pivotY))
+        scale(scaleX = 1f, scaleY = squashY, pivot = Offset(pivotX, pivotY))
+    }) {
+        // TV pedestal neck & base
+        drawRect(Color(0xFF37474F), Offset(w * 0.46f, standTop - 14f), Size(w * 0.08f, 16f))
+        drawRoundRect(Color(0xFF263238), Offset(w * 0.40f, standTop - 6f), Size(w * 0.20f, 10f), CornerRadius(5f, 5f))
+
+        // Ambient TV Backlight Glow when TV is ON
+        if (isTvPowerOn && tvKnockFallProgress < 0.8f) {
+            drawRoundRect(
+                color = channel.screenBg.copy(alpha = 0.28f),
+                topLeft = Offset(tvLeft - 16f, tvTop - 16f),
+                size = Size(tvW + 32f, tvH + 32f),
+                cornerRadius = CornerRadius(24f, 24f)
+            )
+        }
+
+        // Outer Sleek TV Bezel
+        drawRoundRect(
+            color = Color(0xFF212121),
+            topLeft = Offset(tvLeft, tvTop),
+            size = Size(tvW, tvH),
+            cornerRadius = CornerRadius(16f, 16f)
+        )
+
+        val scrLeft = tvLeft + 10f
+        val scrTop = tvTop + 10f
+        val scrW = tvW - 20f
+        val scrH = tvH - 24f
+
+        if (!isTvPowerOn) {
+            drawRoundRect(
+                color = Color(0xFF121212),
+                topLeft = Offset(scrLeft, scrTop),
+                size = Size(scrW, scrH),
+                cornerRadius = CornerRadius(10f, 10f)
+            )
+        } else {
+            drawRoundRect(
+                color = channel.screenBg,
+                topLeft = Offset(scrLeft, scrTop),
+                size = Size(scrW, scrH),
+                cornerRadius = CornerRadius(10f, 10f)
+            )
+
+            // Clip inside the TV screen bounds so randomized channels, glitch and cracks stay inside the screen
+            clipRect(left = scrLeft, top = scrTop, right = scrLeft + scrW, bottom = scrTop + scrH) {
+                val glitchJitterX = if (isGlitching) sin(tvPhase * 90f) * 7f else 0f
+                val glitchJitterY = if (isGlitching) cos(tvPhase * 60f) * 3f else 0f
+                withTransform({
+                    translate(left = glitchJitterX, top = glitchJitterY)
+                }) {
+                    when (channel) {
+                        CatTvChannel.BIRD_GARDEN -> drawRandomizedBirdChannel(scrLeft, scrTop, scrW, scrH, scene, tvPhase)
+                        CatTvChannel.AQUARIUM_REEF -> drawRandomizedAquariumChannel(scrLeft, scrTop, scrW, scrH, scene, tvPhase)
+                        CatTvChannel.MOUSE_CHASE -> drawRandomizedMouseChannel(scrLeft, scrTop, scrW, scrH, scene, tvPhase)
+                        CatTvChannel.BUTTERFLY_MEADOW -> drawRandomizedButterflyChannel(scrLeft, scrTop, scrW, scrH, scene, tvPhase)
+                    }
+                }
+
+                // If the TV was knocked down, draw way more cracks across random places & glitch scanlines!
+                if (showCracks || isGlitching) {
+                    drawTvShatteredCracksAndGlitch(
+                        scrLeft = scrLeft,
+                        scrTop = scrTop,
+                        scrW = scrW,
+                        scrH = scrH,
+                        anticProgress = anticProgress,
+                        tvPhase = tvPhase,
+                        isGlitching = isGlitching
+                    )
+                }
+            }
+        }
+
+        // Power indicator LED on bottom-right of TV bezel (flashes amber when glitching)
+        val ledColor = when {
+            isGlitching -> if ((tvPhase * 20f % 1f) > 0.5f) Color(0xFFFF9100) else Color(0xFFFF1744)
+            isTvPowerOn -> Color(0xFF00E676)
+            else -> Color(0xFFFF1744)
+        }
+        drawCircle(
+            color = ledColor,
+            radius = 4.5f,
+            center = Offset(tvLeft + tvW - 18f, tvTop + tvH - 7f)
+        )
+    }
+
+    // Impact stars & dust puff when the TV crashes onto the stand!
+    if (tvKnockFallProgress > 0.45f && anticProgress < 0.88f) {
+        for (i in -2..2) {
+            val sx = pivotX + i * 34f
+            val sy = standTop - 10f - abs(sin(tvPhase * PI.toFloat() * 12f + i)) * 18f
+            drawCircle(Color(0xFFFFEE58), radius = 7f, center = Offset(sx, sy))
+        }
+    }
+}
+
+/**
+ * Draws realistic shattered glass fracture webs across multiple random locations on the TV screen
+ * along with horizontal scanline tearing, RGB chromatic shift, and static noise blocks when knocked down!
+ */
+private fun DrawScope.drawTvShatteredCracksAndGlitch(
+    scrLeft: Float,
+    scrTop: Float,
+    scrW: Float,
+    scrH: Float,
+    anticProgress: Float,
+    tvPhase: Float,
+    isGlitching: Boolean
+) {
+    // 1. TV SCREEN GLITCH EFFECT (horizontal scanline tearing, RGB chromatic shift & static noise)
+    if (isGlitching) {
+        // Horizontal tearing glitch bars
+        for (g in 0..14) {
+            val gy = scrTop + ((tvPhase * 28f + g * 0.071f) % 1f) * scrH
+            val gh = 3f + (g % 4) * 3.5f
+            val gxShift = sin(tvPhase * 60f + g * 2.3f) * 26f
+            val glitchColor = when (g % 5) {
+                0 -> Color(0xFF00E5FF).copy(alpha = 0.75f) // Neon Cyan
+                1 -> Color(0xFFFF1744).copy(alpha = 0.75f) // Electric Red
+                2 -> Color(0xFF76FF03).copy(alpha = 0.70f) // Neon Green
+                3 -> Color(0xFFFFEA00).copy(alpha = 0.70f) // Bright Yellow
+                else -> Color.White.copy(alpha = 0.85f)    // Static White
+            }
+            drawRect(
+                color = glitchColor,
+                topLeft = Offset(scrLeft + gxShift, gy),
+                size = Size(scrW, gh)
+            )
+        }
+
+        // Static noise pixel blocks
+        val noiseRand = Random((anticProgress * 80f).toInt())
+        for (n in 0..28) {
+            val nx = scrLeft + noiseRand.nextFloat() * scrW
+            val ny = scrTop + noiseRand.nextFloat() * scrH
+            val nw = 5f + noiseRand.nextFloat() * 16f
+            val nh = 3f + noiseRand.nextFloat() * 7f
+            drawRect(
+                color = if (noiseRand.nextBoolean()) Color.White.copy(alpha = 0.70f) else Color(0xFF18FFFF).copy(alpha = 0.60f),
+                topLeft = Offset(nx, ny),
+                size = Size(nw, nh)
+            )
+        }
+
+        // Color channel offset bands
+        drawRect(
+            color = Color(0xFF00E5FF).copy(alpha = 0.18f),
+            topLeft = Offset(scrLeft + 8f, scrTop),
+            size = Size(scrW, scrH)
+        )
+        drawRect(
+            color = Color(0xFFFF0055).copy(alpha = 0.18f),
+            topLeft = Offset(scrLeft - 8f, scrTop),
+            size = Size(scrW, scrH)
+        )
+    }
+
+    // 2. WAY MORE SHATTERED GLASS CRACKS IN RANDOM PLACES
+    // Fade out smoothly as the TV finishes coming up by itself (anticProgress in 0.88..0.98)
+    val crackAlpha = when {
+        anticProgress < 0.38f -> 0f
+        anticProgress < 0.46f -> ((anticProgress - 0.38f) / 0.08f) // Rapid shatter expansion
+        anticProgress < 0.88f -> 1f                                 // Fully visible while fallen & glitching
+        anticProgress < 0.98f -> (1f - (anticProgress - 0.88f) / 0.10f) // Clears up as TV settles upright!
+        else -> 0f
+    }.coerceIn(0f, 1f)
+
+    if (crackAlpha > 0f) {
+        val glassWhite = Color.White.copy(alpha = 0.90f * crackAlpha)
+        val glassCyan = Color(0xFF80DEEA).copy(alpha = 0.75f * crackAlpha)
+        val glassShadow = Color(0xFF263238).copy(alpha = 0.40f * crackAlpha)
+
+        // Multiple impact epicenters spawned across random places of the TV screen
+        val epicenters = listOf(
+            Offset(scrLeft + scrW * 0.82f, scrTop + scrH * 0.76f) to 75f, // Primary impact point (console strike)
+            Offset(scrLeft + scrW * 0.48f, scrTop + scrH * 0.46f) to 65f, // Center screen fracture
+            Offset(scrLeft + scrW * 0.22f, scrTop + scrH * 0.28f) to 55f, // Upper-left spiderweb
+            Offset(scrLeft + scrW * 0.14f, scrTop + scrH * 0.68f) to 50f, // Mid-left edge crack
+            Offset(scrLeft + scrW * 0.72f, scrTop + scrH * 0.20f) to 58f, // Top-right impact
+            Offset(scrLeft + scrW * 0.36f, scrTop + scrH * 0.82f) to 48f  // Bottom-left shockwave
+        )
+
+        epicenters.forEachIndexed { epiIdx, (center, maxR) ->
+            // Impact puncture chip at epicenter
+            drawCircle(glassWhite, radius = 4f, center = center)
+            drawCircle(glassCyan, radius = 7f, center = center, style = Stroke(width = 1.5f))
+
+            // 7 radiating zigzag crack rays per epicenter
+            val numRays = 7
+            val angleOffset = (epiIdx * 0.42f)
+            val rayEndPoints = mutableListOf<Offset>()
+
+            for (r in 0 until numRays) {
+                val baseAngle = angleOffset + r * (2f * PI.toFloat() / numRays)
+                // Zigzag segments from center outward
+                val seg1Dist = maxR * 0.40f
+                val seg1Angle = baseAngle + sin(r * 3.7f) * 0.25f
+                val p1 = Offset(center.x + cos(seg1Angle) * seg1Dist, center.y + sin(seg1Angle) * seg1Dist)
+
+                val seg2Dist = maxR * 0.75f
+                val seg2Angle = baseAngle - cos(r * 2.5f) * 0.20f
+                val p2 = Offset(center.x + cos(seg2Angle) * seg2Dist, center.y + sin(seg2Angle) * seg2Dist)
+
+                val seg3Dist = maxR * 1.10f
+                val seg3Angle = baseAngle + sin(r * 1.8f) * 0.30f
+                val p3 = Offset(center.x + cos(seg3Angle) * seg3Dist, center.y + sin(seg3Angle) * seg3Dist)
+
+                // Draw shadowed line + bright glass line for 3D glass fracture look
+                drawLine(glassShadow, center + Offset(1f, 1f), p1 + Offset(1f, 1f), strokeWidth = 2.2f)
+                drawLine(glassWhite, center, p1, strokeWidth = 2.0f)
+
+                drawLine(glassShadow, p1 + Offset(1f, 1f), p2 + Offset(1f, 1f), strokeWidth = 1.8f)
+                drawLine(glassWhite, p1, p2, strokeWidth = 1.6f)
+
+                drawLine(glassShadow, p2 + Offset(1f, 1f), p3 + Offset(1f, 1f), strokeWidth = 1.5f)
+                drawLine(glassCyan, p2, p3, strokeWidth = 1.4f)
+
+                // Sub-branch micro-crack
+                val subAngle = p2 + Offset(cos(seg2Angle + 0.6f) * 16f, sin(seg2Angle + 0.6f) * 16f)
+                drawLine(glassWhite, p2, subAngle, strokeWidth = 1.2f)
+
+                rayEndPoints.add(p2)
+            }
+
+            // Concentric spiderweb cross-rings connecting adjacent crack rays
+            for (i in 0 until rayEndPoints.size) {
+                val nextI = (i + 1) % rayEndPoints.size
+                drawLine(glassCyan, rayEndPoints[i], rayEndPoints[nextI], strokeWidth = 1.2f)
+            }
+        }
+
+        // Long jagged fault lines slicing across the entire TV screen
+        drawLine(glassWhite, Offset(scrLeft + 8f, scrTop + 14f), Offset(scrLeft + scrW * 0.48f, scrTop + scrH * 0.46f), strokeWidth = 2.2f)
+        drawLine(glassWhite, Offset(scrLeft + scrW * 0.48f, scrTop + scrH * 0.46f), Offset(scrLeft + scrW * 0.82f, scrTop + scrH * 0.76f), strokeWidth = 2.4f)
+        drawLine(glassCyan, Offset(scrLeft + scrW * 0.82f, scrTop + scrH * 0.76f), Offset(scrLeft + scrW - 6f, scrTop + scrH - 12f), strokeWidth = 2.0f)
+        drawLine(glassCyan, Offset(scrLeft + scrW * 0.72f, scrTop + scrH * 0.20f), Offset(scrLeft + scrW * 0.48f, scrTop + scrH * 0.46f), strokeWidth = 1.8f)
+        drawLine(glassWhite, Offset(scrLeft + scrW * 0.14f, scrTop + scrH * 0.68f), Offset(scrLeft + scrW * 0.36f, scrTop + scrH * 0.82f), strokeWidth = 1.8f)
+    }
+}
+
+/**
+ * CH 1: Randomized Bird & Tree Window
+ * Branches are randomized in X, Y, slope, and Z-depth scale, and every leaf is mathematically
+ * anchored to its parent branch point via a connecting twig so leaves are ALWAYS connected to branches!
+ */
+private fun DrawScope.drawRandomizedBirdChannel(
+    scrLeft: Float,
+    scrTop: Float,
+    scrW: Float,
+    scrH: Float,
+    scene: RandomizedChannelScene,
+    tvPhase: Float
+) {
+    // Soft randomized clouds drifting in the blue sky
+    scene.cloudXFracs.forEachIndexed { idx, cFrac ->
+        val cx = scrLeft + ((cFrac + tvPhase * (0.12f + idx * 0.05f)) % 1.1f - 0.05f) * scrW
+        val cy = scrTop + scrH * (0.16f + idx * 0.14f)
+        drawOval(Color.White.copy(alpha = 0.82f), Offset(cx - 28f, cy - 10f), Size(56f, 20f))
+        drawOval(Color.White.copy(alpha = 0.82f), Offset(cx - 14f, cy - 16f), Size(34f, 18f))
+    }
+
+    // Draw each randomized branch and its physically connected twigs & leaves
+    scene.branches.forEach { branch ->
+        val startX = if (branch.fromLeft) scrLeft - 4f else scrLeft + scrW + 4f
+        val endX = if (branch.fromLeft) {
+            scrLeft + scrW * branch.lengthFrac
+        } else {
+            scrLeft + scrW * (1f - branch.lengthFrac)
+        }
+        val startY = scrTop + scrH * branch.startYFrac
+        val endY = (startY + scrH * branch.slopeYFrac).coerceIn(scrTop + 18f, scrTop + scrH - 18f)
+        val branchStroke = 8f * branch.depthScale
+
+        // Main woody branch
+        drawLine(
+            color = Color(0xFF5D4037),
+            start = Offset(startX, startY),
+            end = Offset(endX, endY),
+            strokeWidth = branchStroke,
+            cap = StrokeCap.Round
+        )
+
+        // Connected leaves along the exact branch vector
+        branch.leaves.forEach { leaf ->
+            val branchPtX = startX + (endX - startX) * leaf.tAlongBranch
+            val branchPtY = startY + (endY - startY) * leaf.tAlongBranch
+            val twigEndX = branchPtX + (if (branch.fromLeft) 1f else -1f) * leaf.twigLength * 0.7f
+            val twigEndY = branchPtY + leaf.sideSign * leaf.twigLength
+
+            // Connecting woody twig from the exact point on the branch to the base of the leaf
+            drawLine(
+                color = Color(0xFF4E342E),
+                start = Offset(branchPtX, branchPtY),
+                end = Offset(twigEndX, twigEndY),
+                strokeWidth = (2.4f * branch.depthScale).coerceAtLeast(1.6f),
+                cap = StrokeCap.Round
+            )
+
+            // Leaf blade anchored directly at twigEnd
+            drawOval(
+                color = leaf.leafShade,
+                topLeft = Offset(twigEndX - leaf.leafWidth * 0.5f, twigEndY - leaf.leafHeight * 0.5f),
+                size = Size(leaf.leafWidth, leaf.leafHeight)
+            )
+            // Center leaf vein connected back to twigEnd
+            drawLine(
+                color = Color(0xFFA5D6A7).copy(alpha = 0.65f),
+                start = Offset(twigEndX, twigEndY),
+                end = Offset(
+                    twigEndX + (if (branch.fromLeft) 1f else -1f) * leaf.leafWidth * 0.3f,
+                    twigEndY
+                ),
+                strokeWidth = 1.5f
+            )
+        }
+    }
+
+    // Bird flying & hopping between the randomized branches!
+    val firstB = scene.branches.first()
+    val secondB = scene.branches.last()
+    val b1X = if (firstB.fromLeft) scrLeft + scrW * (firstB.lengthFrac * 0.65f) else scrLeft + scrW * (1f - firstB.lengthFrac * 0.65f)
+    val b1Y = scrTop + scrH * (firstB.startYFrac + firstB.slopeYFrac * 0.65f) - 10f
+    val b2X = if (secondB.fromLeft) scrLeft + scrW * (secondB.lengthFrac * 0.65f) else scrLeft + scrW * (1f - secondB.lengthFrac * 0.65f)
+    val b2Y = scrTop + scrH * (secondB.startYFrac + secondB.slopeYFrac * 0.65f) - 10f
+
+    val flightT = 0.5f + 0.5f * sin(tvPhase * PI.toFloat() * 2f)
+    val arcHop = abs(cos(tvPhase * PI.toFloat() * 2f)) * 24f
+    val birdX = b1X + (b2X - b1X) * flightT
+    val birdY = b1Y + (b2Y - b1Y) * flightT - arcHop
+    val facingRight = cos(tvPhase * PI.toFloat() * 2f) * (b2X - b1X) >= 0f
+    val dir = if (facingRight) 1f else -1f
+    val wingFlap = sin(tvPhase * PI.toFloat() * 18f) * 11f
+
+    // Bird tail, plump body, flapping wing, beak & eye
+    drawLine(
+        color = scene.birdWingColor,
+        start = Offset(birdX - dir * 12f, birdY + 2f),
+        end = Offset(birdX - dir * 24f, birdY - 4f),
+        strokeWidth = 5f,
+        cap = StrokeCap.Round
+    )
+    drawOval(scene.birdBodyColor, Offset(birdX - 15f, birdY - 10f), Size(30f, 20f))
+    drawLine(
+        color = scene.birdWingColor,
+        start = Offset(birdX, birdY),
+        end = Offset(birdX - dir * 6f, birdY - 12f + wingFlap),
+        strokeWidth = 5.5f,
+        cap = StrokeCap.Round
+    )
+    drawOval(Color(0xFFFFCA28), Offset(birdX + dir * 13f - 4f, birdY - 4f), Size(9f, 6f))
+    drawCircle(Color.White, radius = 3f, center = Offset(birdX + dir * 7f, birdY - 3f))
+    drawCircle(Color.Black, radius = 1.6f, center = Offset(birdX + dir * 8f, birdY - 3f))
+}
+
+/**
+ * CH 2: Randomized Coral Reef Aquarium
+ */
+private fun DrawScope.drawRandomizedAquariumChannel(
+    scrLeft: Float,
+    scrTop: Float,
+    scrW: Float,
+    scrH: Float,
+    scene: RandomizedChannelScene,
+    tvPhase: Float
+) {
+    // Sandy seabed floor
+    val sandTop = scrTop + scrH * 0.80f
+    drawOval(Color(0xFFFFE082), Offset(scrLeft - 20f, sandTop), Size(scrW + 40f, scrH * 0.28f))
+
+    // Swaying seaweeds anchored to the seabed with connected side fronds
+    scene.seaweeds.forEachIndexed { idx, weed ->
+        val baseX = scrLeft + scrW * weed.xFrac
+        val baseY = sandTop + 8f
+        val topY = baseY - scrH * weed.heightFrac
+        val sway = sin(tvPhase * PI.toFloat() * 4f + idx) * 10f * weed.depthScale
+        val midX = baseX + sway * 0.5f
+        val topX = baseX + sway
+
+        val stalkPath = Path().apply {
+            moveTo(baseX, baseY)
+            quadraticTo(midX, (baseY + topY) * 0.5f, topX, topY)
+        }
+        drawPath(
+            path = stalkPath,
+            color = weed.color,
+            style = Stroke(width = 6f * weed.depthScale, cap = StrokeCap.Round)
+        )
+        // Connected side leaves along the seaweed stalk
+        for (l in 1..3) {
+            val t = l / 4f
+            val lx = baseX + (topX - baseX) * t
+            val ly = baseY + (topY - baseY) * t
+            val side = if (l % 2 == 0) 1f else -1f
+            drawLine(
+                color = weed.color,
+                start = Offset(lx, ly),
+                end = Offset(lx + side * 10f * weed.depthScale, ly - 5f * weed.depthScale),
+                strokeWidth = 4f * weed.depthScale,
+                cap = StrokeCap.Round
+            )
+        }
+    }
+
+    // Randomized tropical fishes swimming at different depths
+    scene.fishes.forEachIndexed { idx, fish ->
+        val rawFrac = (tvPhase * fish.speedMult + fish.phaseOffset) % 1f
+        val xFrac = if (fish.swimRight) rawFrac else (1f - rawFrac)
+        val dir = if (fish.swimRight) 1f else -1f
+        val fx = scrLeft + scrW * (0.08f + xFrac * 0.84f)
+        val fy = scrTop + scrH * fish.yFrac + sin(tvPhase * PI.toFloat() * 6f + idx) * 6f
+        val rx = 16f * fish.depthScale
+        val ry = 10f * fish.depthScale
+
+        val tail = Path().apply {
+            moveTo(fx - dir * rx * 0.8f, fy)
+            lineTo(fx - dir * (rx * 1.5f), fy - ry * 0.9f)
+            lineTo(fx - dir * (rx * 1.5f), fy + ry * 0.9f)
+            close()
+        }
+        drawPath(tail, color = fish.color)
+        drawOval(fish.color, Offset(fx - rx, fy - ry), Size(rx * 2f, ry * 2f))
+        drawLine(fish.stripeColor, Offset(fx, fy - ry * 0.85f), Offset(fx, fy + ry * 0.85f), strokeWidth = 3.5f * fish.depthScale)
+        drawCircle(Color.White, radius = 2.8f * fish.depthScale, center = Offset(fx + dir * rx * 0.5f, fy - ry * 0.25f))
+        drawCircle(Color.Black, radius = 1.4f * fish.depthScale, center = Offset(fx + dir * rx * 0.55f, fy - ry * 0.25f))
+    }
+
+    // Rising bubbles
+    for (b in 0..4) {
+        val bx = scrLeft + scrW * (0.15f + b * 0.18f)
+        val by = scrTop + scrH * (1f - ((tvPhase * 2f + b * 0.21f) % 1f))
+        drawCircle(Color.White.copy(alpha = 0.65f), radius = 4f, center = Offset(bx, by), style = Stroke(width = 1.6f))
+    }
+}
+
+/**
+ * CH 3: Randomized Mouse Kitchen Floor
+ */
+private fun DrawScope.drawRandomizedMouseChannel(
+    scrLeft: Float,
+    scrTop: Float,
+    scrW: Float,
+    scrH: Float,
+    scene: RandomizedChannelScene,
+    tvPhase: Float
+) {
+    val wallBottom = scrTop + scrH * 0.54f
+    // Kitchen baseboard & floor tiles
+    drawRect(Color(0xFFD7CCC8), Offset(scrLeft, wallBottom - 10f), Size(scrW, 10f))
+    drawRect(Color(0xFFFFECB3), Offset(scrLeft, wallBottom), Size(scrW, scrH * 0.46f))
+
+    // Randomized arched mouse-holes in the baseboard
+    scene.mouseHoleXFracs.forEach { hFrac ->
+        val hx = scrLeft + scrW * hFrac
+        drawRoundRect(
+            color = Color(0xFF212121),
+            topLeft = Offset(hx - 14f, wallBottom - 26f),
+            size = Size(28f, 28f),
+            cornerRadius = CornerRadius(14f, 14f)
+        )
+    }
+
+    // Randomized Swiss cheese wedges on the kitchen floor
+    scene.cheeses.forEach { cheese ->
+        val cx = scrLeft + scrW * cheese.xFrac
+        val cy = scrTop + scrH * cheese.yFrac
+        val cw = 28f * cheese.depthScale
+        val ch = 18f * cheese.depthScale
+        drawRoundRect(Color(0xFFFFCA28), Offset(cx - cw * 0.5f, cy - ch * 0.5f), Size(cw, ch), CornerRadius(4f, 4f))
+        drawCircle(Color(0xFFF57F17), radius = 3f * cheese.depthScale, center = Offset(cx - 4f, cy))
+        drawCircle(Color(0xFFF57F17), radius = 2.2f * cheese.depthScale, center = Offset(cx + 5f, cy + 3f))
+    }
+
+    // Speedy Mouse scurrying between the randomized mouse holes and cheese wedges!
+    val mouseX = scrLeft + scrW * (0.16f + 0.68f * (0.5f + 0.5f * sin(tvPhase * PI.toFloat() * 4f)))
+    val mouseY = scrTop + scrH * (0.70f + 0.10f * cos(tvPhase * PI.toFloat() * 6f))
+    val dir = if (cos(tvPhase * PI.toFloat() * 4f) >= 0f) 1f else -1f
+    drawLine(Color(0xFFF48FB1), Offset(mouseX - dir * 14f, mouseY + 2f), Offset(mouseX - dir * 28f, mouseY - 4f), strokeWidth = 3f, cap = StrokeCap.Round)
+    drawOval(scene.mouseCoatColor, Offset(mouseX - 15f, mouseY - 9f), Size(30f, 18f))
+    drawCircle(Color(0xFFF48FB1), radius = 6.5f, center = Offset(mouseX + dir * 7f, mouseY - 9f))
+    drawCircle(Color.Black, radius = 2f, center = Offset(mouseX + dir * 11f, mouseY - 2f))
+}
+
+/**
+ * CH 4: Randomized Butterfly Meadow (Flowers with connected leaves & petals + fluttering butterflies)
+ */
+private fun DrawScope.drawRandomizedButterflyChannel(
+    scrLeft: Float,
+    scrTop: Float,
+    scrW: Float,
+    scrH: Float,
+    scene: RandomizedChannelScene,
+    tvPhase: Float
+) {
+    val meadowTop = scrTop + scrH * 0.72f
+    drawOval(Color(0xFF81C784), Offset(scrLeft - 20f, meadowTop), Size(scrW + 40f, scrH * 0.36f))
+
+    // Randomized wildflowers with leaves logically connected to stems and petals connected to stem tips
+    scene.flowers.forEachIndexed { idx, flower ->
+        val baseX = scrLeft + scrW * flower.xFrac
+        val baseY = meadowTop + 10f
+        val sway = sin(tvPhase * PI.toFloat() * 2f + idx) * 6f
+        val tipX = baseX + scrW * flower.leanFrac + sway
+        val tipY = baseY - scrH * flower.stemHeightFrac
+
+        // Stem
+        drawLine(
+            color = Color(0xFF388E3C),
+            start = Offset(baseX, baseY),
+            end = Offset(tipX, tipY),
+            strokeWidth = 4f * flower.depthScale,
+            cap = StrokeCap.Round
+        )
+        // Stem leaf connected directly at mid-stem (t = 0.5)
+        val midX = (baseX + tipX) * 0.5f
+        val midY = (baseY + tipY) * 0.5f
+        drawOval(
+            color = Color(0xFF4CAF50),
+            topLeft = Offset(midX, midY - 4f * flower.depthScale),
+            size = Size(14f * flower.depthScale, 8f * flower.depthScale)
+        )
+        // Flower petals anchored at exact stem tip (tipX, tipY)
+        val pRadius = 6f * flower.depthScale
+        for (p in 0..4) {
+            val ang = p * (2f * PI.toFloat() / 5f)
+            drawCircle(
+                color = flower.petalColor,
+                radius = pRadius,
+                center = Offset(tipX + cos(ang) * pRadius, tipY + sin(ang) * pRadius)
+            )
+        }
+        drawCircle(Color(0xFFFFF59D), radius = pRadius * 0.7f, center = Offset(tipX, tipY))
+    }
+
+    // Two fluttering butterflies visiting the flowers
+    val bfColors = listOf(scene.butterfly1Color, scene.butterfly2Color)
+    bfColors.forEachIndexed { idx, bfColor ->
+        val bx = scrLeft + scrW * (0.20f + 0.60f * (0.5f + 0.5f * sin(tvPhase * PI.toFloat() * 2f + idx * 2f)))
+        val by = scrTop + scrH * (0.30f + 0.22f * cos(tvPhase * PI.toFloat() * 4f + idx))
+        val wingW = 10f + abs(sin(tvPhase * PI.toFloat() * 20f + idx)) * 8f
+        drawOval(bfColor, Offset(bx - wingW, by - 9f), Size(wingW, 18f))
+        drawOval(bfColor, Offset(bx, by - 9f), Size(wingW, 18f))
+        drawLine(Color(0xFF212121), Offset(bx, by - 10f), Offset(bx, by + 10f), strokeWidth = 2.5f, cap = StrokeCap.Round)
+    }
+}
+
+private fun DrawScope.drawTvForegroundProps(
+    w: Float,
+    h: Float,
+    floorTop: Float,
+    popcornLevel: Int,
+    currentAntic: CatTvAntic?,
+    anticProgress: Float,
+    tvPhase: Float,
+    isLampOn: Boolean
+) {
+    val floorY = h * 0.86f
+
+    // 1. Catnip Popcorn Bowl on the left side of the rug (x = 0.24 * w, aligned with COUCH_POPCORN!)
+    val bowlX = w * 0.24f
+    val bowlY = floorY + 2f
+    for (k in 0 until popcornLevel) {
+        val kx = bowlX - 18f + k * 9f
+        val ky = bowlY - 18f - (k % 2) * 5f
+        drawCircle(Color(0xFFFFF59D), radius = 8f, center = Offset(kx, ky))
+        drawCircle(Color(0xFF81C784), radius = 3f, center = Offset(kx + 2f, ky - 2f))
+    }
+    drawRoundRect(
+        color = Color(0xFFEF5350),
+        topLeft = Offset(bowlX - 28f, bowlY - 14f),
+        size = Size(56f, 28f),
+        cornerRadius = CornerRadius(12f, 12f)
+    )
+    for (s in -1..1) {
+        drawLine(
+            color = Color.White,
+            start = Offset(bowlX + s * 12f, bowlY - 12f),
+            end = Offset(bowlX + s * 12f, bowlY + 12f),
+            strokeWidth = 4f
+        )
+    }
+
+    // 2. TV Remote Control on the right side of the rug (x = 0.76 * w, aligned with STEP_ON_REMOTE!)
+    val remX = w * 0.76f
+    val remY = floorY + 4f
+    drawRoundRect(
+        color = Color(0xFF37474F),
+        topLeft = Offset(remX - 26f, remY - 11f),
+        size = Size(52f, 24f),
+        cornerRadius = CornerRadius(8f, 8f)
+    )
+    drawCircle(Color(0xFFFF1744), radius = 3.5f, center = Offset(remX - 15f, remY))
+    drawCircle(Color(0xFF29B6F6), radius = 3f, center = Offset(remX - 3f, remY - 3.5f))
+    drawCircle(Color(0xFF66BB6A), radius = 3f, center = Offset(remX - 3f, remY + 3.5f))
+    drawCircle(Color(0xFFFFCA28), radius = 3f, center = Offset(remX + 9f, remY))
+
+    // 3. Paw-Slap Impact Ripples on the TV Screen when the cat is slapping the TV!
+    if (currentAntic == CatTvAntic.SLAP_SCREEN) {
+        val slapX = w * 0.50f + sin(tvPhase * PI.toFloat() * 2f) * (w * 0.14f)
+        val slapY = h * 0.36f
+        val rippleRadius = 12f + (anticProgress * 4f % 1f) * 24f
+        drawCircle(
+            color = Color.White.copy(alpha = 0.78f),
+            radius = rippleRadius,
+            center = Offset(slapX, slapY),
+            style = Stroke(width = 3f)
+        )
+    }
+
+    // 4. Crazy Ultra Zoomies speed streaks & whirlwind rings in Cat TV Lounge!
+    if (currentAntic == CatTvAntic.ULTRA_ZOOMIES) {
+        val zoomCenterX = w * 0.5f + sin(anticProgress * PI.toFloat() * 9f) * (w * 0.36f)
+        val zoomCenterY = floorY - abs(sin(anticProgress * PI.toFloat() * 7f)) * (h * 0.58f)
+        for (i in 0..7) {
+            val trailPhase = (anticProgress * 12f + i * 0.14f) % 1f
+            val sx = w * (0.12f + ((i * 0.19f + trailPhase * 0.5f) % 0.76f))
+            val sy = h * (0.18f + ((i * 0.23f + trailPhase * 0.4f) % 0.68f))
+            drawLine(
+                color = Color(0xFFFFD54F).copy(alpha = 0.78f),
+                start = Offset(sx - 38f, sy),
+                end = Offset(sx + 38f, sy - 12f),
+                strokeWidth = 4.5f,
+                cap = StrokeCap.Round
+            )
+        }
+        for (d in -1..1) {
+            drawCircle(
+                color = Color.White.copy(alpha = 0.65f),
+                radius = 22f + abs(d) * 8f,
+                center = Offset(zoomCenterX + d * 36f, zoomCenterY + 24f),
+                style = Stroke(width = 3.5f)
+            )
+        }
+    }
+
+    // 5. Dim overlay when lamp is turned off for cozy movie-night ambiance
+    if (!isLampOn) {
+        drawRect(
+            color = Color(0xFF101426).copy(alpha = 0.24f),
+            topLeft = Offset.Zero,
+            size = Size(w, h)
+        )
+    }
+}

@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">Cutie Kat</string>
+    <string name="orange_cat_description">Cutie Kat</string>
+    <string name="cat_counter_label">Cats: %1$s</string>
+    <string name="reset_cats">Reset</string>
+    <string name="home_button">Home</string>
+    <string name="double_mode_title">Double Mode</string>
+    <string name="double_mode_subtitle">Tap any cat to double! Double-tap to halve.</string>
+    <string name="pet_mode_title">Pet Mode</string>
+    <string name="pet_mode_subtitle">Tap to play, or feed, toilet &amp; shower your cutie kat!</string>
+</resources>
