@@ -97,7 +97,9 @@ enum class PetAction(
     val emoji: String,
     val statusBubble: String,
     val durationMs: Int,
-    val isTapBehavior: Boolean
+    val isTapBehavior: Boolean,
+    val isSpecialReaction: Boolean = false,
+    val isCareAction: Boolean = false
 ) {
     // 10 Random Tap Behaviors (extended durations so every activity lasts longer)
     ROLL(
@@ -178,34 +180,38 @@ enum class PetAction(
         isTapBehavior = true
     ),
 
-    // 4 Care Sub-Menu Actions
+    // 5 Care Actions (Milk, Fish, Toilet, Shower, & Cat Nap)
     FEED_MILK(
         title = "Milk",
         emoji = "🍼",
         statusBubble = "",
         durationMs = 3600,
-        isTapBehavior = false
+        isTapBehavior = false,
+        isCareAction = true
     ),
     FEED_FISH(
         title = "Fish",
         emoji = "🐟",
         statusBubble = "",
         durationMs = 3600,
-        isTapBehavior = false
+        isTapBehavior = false,
+        isCareAction = true
     ),
     TOILET_BREAK(
         title = "Toilet",
         emoji = "🚽",
         statusBubble = "",
         durationMs = 3800,
-        isTapBehavior = false
+        isTapBehavior = false,
+        isCareAction = true
     ),
     SHOWER_BREAK(
         title = "Shower",
         emoji = "🛁",
         statusBubble = "",
         durationMs = 5600,
-        isTapBehavior = false
+        isTapBehavior = false,
+        isCareAction = true
     ),
 
     // Bonus Interactive Play Toys & Mischief
@@ -248,11 +254,329 @@ enum class PetAction(
         title = "Cat Nap",
         emoji = "😴",
         statusBubble = "",
+        durationMs = 4400,
+        isTapBehavior = false,
+        isCareAction = true
+    ),
+    CATIO_TUBE(
+        title = "Tower & Tube",
+        emoji = "🪵",
+        statusBubble = "",
+        durationMs = 5400,
+        isTapBehavior = true
+    ),
+    WAIT_AND_POUNCE(
+        title = "Wait & Pounce",
+        emoji = "🐆",
+        statusBubble = "",
+        durationMs = 4400,
+        isTapBehavior = true
+    ),
+    GO_HIDE_BURST(
+        title = "Go, Hide & Burst",
+        emoji = "🫣",
+        statusBubble = "",
+        durationMs = 6200,
+        isTapBehavior = true
+    ),
+
+    // Expressive Autonomous, Curiosity & Affection Behaviours
+    GROOM_PAW(
+        title = "Grooming",
+        emoji = "🧼",
+        statusBubble = "",
+        durationMs = 3600,
+        isTapBehavior = true
+    ),
+    CURIOUS_LOOK(
+        title = "Look Around",
+        emoji = "👀",
+        statusBubble = "",
+        durationMs = 3200,
+        isTapBehavior = true
+    ),
+    WINDOW_GAZE(
+        title = "Window Gaze",
+        emoji = "🪟",
+        statusBubble = "",
+        durationMs = 4200,
+        isTapBehavior = true
+    ),
+    INVESTIGATE_FURNITURE(
+        title = "Explore Spot",
+        emoji = "🐾",
+        statusBubble = "",
+        durationMs = 3800,
+        isTapBehavior = true
+    ),
+    CHASE_BUTTERFLY(
+        title = "Follow Butterfly",
+        emoji = "🦋",
+        statusBubble = "",
         durationMs = 4000,
         isTapBehavior = true
+    ),
+    LEAD_PLAYER(
+        title = "Follow Me!",
+        emoji = "💛",
+        statusBubble = "",
+        durationMs = 3600,
+        isTapBehavior = true
+    ),
+
+    // Spontaneous Movement, Body Language & Random Living Behaviours
+    WANDER_EXPLORE(
+        title = "Room Wander",
+        emoji = "🐾",
+        statusBubble = "",
+        durationMs = 4600,
+        isTapBehavior = true
+    ),
+    LOOK_BEHIND(
+        title = "Look Behind",
+        emoji = "👀",
+        statusBubble = "",
+        durationMs = 3000,
+        isTapBehavior = true
+    ),
+    PAW_AIR(
+        title = "Paw the Air",
+        emoji = "✨",
+        statusBubble = "",
+        durationMs = 3400,
+        isTapBehavior = true
+    ),
+    STARE_AT_NOTHING(
+        title = "Greeble Stare",
+        emoji = "😳",
+        statusBubble = "",
+        durationMs = 3800,
+        isTapBehavior = true
+    ),
+    SIT_AND_WATCH(
+        title = "Cozy Watch",
+        emoji = "🐱",
+        statusBubble = "",
+        durationMs = 4200,
+        isTapBehavior = true
+    ),
+
+    // Rare Behaviour Animations (Common Rare 10%, Uncommon Rare 5%, Epic Rare 1%, Legendary Rare 0.1%)
+    PLAY_BOW(
+        title = "Play Bow",
+        emoji = "🎀",
+        statusBubble = "",
+        durationMs = 3400,
+        isTapBehavior = true
+    ),
+    SUDDEN_STRETCH(
+        title = "Sudden Stretch",
+        emoji = "🌟",
+        statusBubble = "",
+        durationMs = 3600,
+        isTapBehavior = true
+    ),
+    BIG_YAWN(
+        title = "Big Yawn",
+        emoji = "🥱",
+        statusBubble = "",
+        durationMs = 3400,
+        isTapBehavior = true
+    ),
+    TAIL_CHASE(
+        title = "Tail Chase",
+        emoji = "🌀",
+        statusBubble = "",
+        durationMs = 4000,
+        isTapBehavior = true
+    ),
+    SIDE_FLOP(
+        title = "Side Flop",
+        emoji = "💤",
+        statusBubble = "",
+        durationMs = 4000,
+        isTapBehavior = true
+    ),
+    EXCITED_HOP(
+        title = "Excited Hops",
+        emoji = "🐇",
+        statusBubble = "",
+        durationMs = 3600,
+        isTapBehavior = true
+    ),
+    CIRCLE_SPIN(
+        title = "Joyful Pirouette",
+        emoji = "💫",
+        statusBubble = "",
+        durationMs = 3800,
+        isTapBehavior = false,
+        isSpecialReaction = true
+    ),
+    FUNNY_SLEEP_POSE(
+        title = "Belly-Up Snooze",
+        emoji = "🙃",
+        statusBubble = "",
+        durationMs = 4800,
+        isTapBehavior = false,
+        isSpecialReaction = true
+    ),
+    LEGENDARY_FLOAT_PURR(
+        title = "Spirit Breeze Float",
+        emoji = "✨",
+        statusBubble = "",
+        durationMs = 4800,
+        isTapBehavior = false,
+        isSpecialReaction = true
+    ),
+    LEGENDARY_VICTORY_DANCE(
+        title = "Celebration Dance",
+        emoji = "🎉",
+        statusBubble = "",
+        durationMs = 4400,
+        isTapBehavior = false,
+        isSpecialReaction = true
+    ),
+    LEGENDARY_ZEN_BLOSSOM(
+        title = "Blossom on Nose",
+        emoji = "🌸",
+        statusBubble = "",
+        durationMs = 5200,
+        isTapBehavior = false,
+        isSpecialReaction = true
+    ),
+
+    // Rare, Secret & "Aww" Discovery Animations
+    MOONWALK(
+        title = "Moonwalk",
+        emoji = "🕺",
+        statusBubble = "",
+        durationMs = 4200,
+        isTapBehavior = false,
+        isSpecialReaction = true
+    ),
+    RAINBOW_ZOOMIES(
+        title = "Rainbow Zoomies",
+        emoji = "🌈",
+        statusBubble = "",
+        durationMs = 4600,
+        isTapBehavior = false,
+        isSpecialReaction = true
+    ),
+    ROYAL_STRETCH(
+        title = "Royal Stretch",
+        emoji = "👑",
+        statusBubble = "",
+        durationMs = 3800,
+        isTapBehavior = false,
+        isSpecialReaction = true
+    ),
+    GALAXY_PURR(
+        title = "Galaxy Purr",
+        emoji = "🌌",
+        statusBubble = "",
+        durationMs = 4200,
+        isTapBehavior = false,
+        isSpecialReaction = true
+    ),
+    LAP_NAP(
+        title = "Lap Nap",
+        emoji = "❤️",
+        statusBubble = "",
+        durationMs = 4800,
+        isTapBehavior = false,
+        isSpecialReaction = true
+    ),
+    WATCH_RAIN(
+        title = "Chase Raindrops",
+        emoji = "💧",
+        statusBubble = "",
+        durationMs = 4200,
+        isTapBehavior = false,
+        isSpecialReaction = true
+    ),
+    BRING_GIFT(
+        title = "Bring Gift",
+        emoji = "🌸",
+        statusBubble = "",
+        durationMs = 3800,
+        isTapBehavior = false,
+        isSpecialReaction = true
     );
 
+    /**
+     * Activities during which the cat is busy and must not be moved, dragged, commanded, or interrupted.
+     */
+    val isLockedActivity: Boolean
+        get() = this == SHOWER_BREAK || this == FEED_FISH || this == FEED_MILK || this == TOILET_BREAK
+
+    val busyLabel: String
+        get() = when (this) {
+            SHOWER_BREAK -> "Showering"
+            FEED_FISH -> "Eating"
+            FEED_MILK -> "Drinking"
+            TOILET_BREAK -> "Pooping"
+            SLEEP_NAP -> "Napping"
+            else -> title
+        }
+
     companion object {
+        val careActions: List<PetAction> = entries.filter { it.isCareAction }
         val tapBehaviors: List<PetAction> = entries.filter { it.isTapBehavior }
+        val specialReactions: List<PetAction> = entries.filter { it.isSpecialReaction }
+    }
+}
+
+/**
+ * Strict single-action lock ensuring Cutie Kat can only perform ONE activity at a time.
+ * While any activity is active, all new player-triggered and autonomous requests are rejected
+ * (never queued, stacked, restarted, or interrupted) until the active token completes fully.
+ */
+class CatActionLock {
+    data class ActiveEntry(
+        val token: Long,
+        val actionId: String,
+        val busyLabel: String,
+        val isAutonomous: Boolean
+    )
+
+    private var nextToken: Long = 1L
+    var active: ActiveEntry? = null
+        private set
+
+    val isBusy: Boolean
+        get() = active != null
+
+    /**
+     * Attempts to acquire the exclusive action lock for [actionId].
+     * Returns a unique token if acquired, or `null` if the cat is already busy.
+     */
+    fun tryStart(actionId: String, busyLabel: String, isAutonomous: Boolean = false): Long? {
+        if (active != null) return null
+        val token = nextToken++
+        active = ActiveEntry(
+            token = token,
+            actionId = actionId,
+            busyLabel = busyLabel,
+            isAutonomous = isAutonomous
+        )
+        return token
+    }
+
+    /**
+     * Releases the lock ONLY when [token] matches the currently active entry.
+     * Returns `true` if released, `false` if [token] is stale or no action was active.
+     */
+    fun complete(token: Long): Boolean {
+        val cur = active ?: return false
+        if (cur.token != token) return false
+        active = null
+        return true
+    }
+
+    /**
+     * Resets the lock ONLY on screen/mode teardown or explicit cleanup.
+     */
+    fun reset() {
+        active = null
     }
 }

@@ -24,6 +24,8 @@ data class CatProfile(
     val defaultSecondary: Color,
     val patternColor: Color,
     val eyeColor: Color = Color(0xFF2E4E1E),
+    val rightEyeColor: Color = eyeColor,
+    val headColor: Color = defaultPrimary,
     val costCoins: Int = 0
 )
 
@@ -57,13 +59,13 @@ enum class HouseRoom(
     SUNNY_BEDROOM(
         id = "sunny_bedroom",
         title = "Sunny Bedroom",
-        subtitle = "Fluffy quilt bed, bedside lamp, pastel walls & soft rug",
+        subtitle = "Fluffy linen quilt bed, bedside lamp, pastel sky walls & cloud rug",
         emoji = "🛏️",
         wallColor = Color(0xFFE8F4FD),
         trimColor = Color(0xFFBBDDF7),
         floorColor = Color(0xFFE5C9A8),
         floorPlankColor = Color(0xFFCFAF8B),
-        rugColor = Color(0xFFF8BBD0),
+        rugColor = Color(0xFFC5DFF4),
         costCoins = 0
     ),
     GARDEN_SUNROOM(
@@ -89,6 +91,18 @@ enum class HouseRoom(
         floorPlankColor = Color(0xFFB8967A),
         rugColor = Color(0xFFCE93D8),
         costCoins = 35
+    ),
+    OUTDOOR_CATIO(
+        id = "outdoor_catio",
+        title = "Outdoor Catio Playroom",
+        subtitle = "Open-air outdoor sky, stacked wooden shelf towers & overhead catwalk tube!",
+        emoji = "🌿",
+        wallColor = Color(0xFFB3E5FC),
+        trimColor = Color(0xFF8D6E63),
+        floorColor = Color(0xFFAED581),
+        floorPlankColor = Color(0xFF7CB342),
+        rugColor = Color(0xFFD7A86E),
+        costCoins = 0
     )
 }
 
@@ -103,7 +117,28 @@ object CatCustomizationCatalog {
         ColorSwatch("silver_mist", "Silver Mist", Color(0xFF90A4AE), 0),
         ColorSwatch("strawberry", "Strawberry Peach", Color(0xFFFF8A80), 15),
         ColorSwatch("lavender", "Lilac Mochi", Color(0xFFB39DDB), 20),
-        ColorSwatch("sky_cat", "Cloud Blue", Color(0xFF81D4FA), 25)
+        ColorSwatch("sky_cat", "Cloud Blue", Color(0xFF81D4FA), 25),
+        ColorSwatch("pure_white", "Pure White", Color.White, 0)
+    )
+
+    val DEFAULT_BED_COLOR = Color(0xFFE8DFD1)
+
+    val bedColors = listOf(
+        ColorSwatch("bed_warm_linen", "Warm Linen", Color(0xFFE8DFD1), 0),
+        ColorSwatch("bed_soft_sage", "Soft Sage", Color(0xFFA5C8A1), 0),
+        ColorSwatch("bed_terracotta", "Terracotta", Color(0xFFD88A6C), 0),
+        ColorSwatch("bed_honey_cream", "Honey Cream", Color(0xFFEED39B), 0),
+        ColorSwatch("bed_lavender", "Dusty Lilac", Color(0xFFC3B1D6), 0),
+        ColorSwatch("bed_chambray", "Chambray Blue", Color(0xFF8FBCE0), 0),
+        ColorSwatch("bed_slate", "Cozy Slate", Color(0xFF8A9AA6), 0),
+        ColorSwatch("bed_mauve", "Warm Mauve", Color(0xFFC9A7B2), 0)
+    )
+
+    fun deriveBedBorderColor(bedColor: Color): Color = Color(
+        red = (bedColor.red * 0.78f).coerceIn(0f, 1f),
+        green = (bedColor.green * 0.78f).coerceIn(0f, 1f),
+        blue = (bedColor.blue * 0.78f).coerceIn(0f, 1f),
+        alpha = bedColor.alpha
     )
 
     val propColors = listOf(
@@ -161,11 +196,12 @@ object CatCustomizationCatalog {
         CatProfile(
             id = "luna",
             name = "Luna",
-            subtitle = "Silver Mist Tabby • Slate Blue Pattern",
+            subtitle = "Silver Mist Tabby • Grey Face & Slate Stripes",
             defaultPrimary = Color(0xFF90A4AE),
             defaultSecondary = Color(0xFFECEFF1),
             patternColor = Color(0xFF455A64),
             eyeColor = Color(0xFF00ACC1),
+            headColor = Color(0xFF90A4AE),
             costCoins = 20
         ),
         CatProfile(
@@ -177,6 +213,18 @@ object CatCustomizationCatalog {
             patternColor = Color(0xFFD32F2F),
             eyeColor = Color(0xFF8E24AA),
             costCoins = 25
+        ),
+        CatProfile(
+            id = "lucy",
+            name = "Lucy",
+            subtitle = "Pure White Fur • Off-White Face, Blue Right & Green Left Eye",
+            defaultPrimary = Color.White,
+            defaultSecondary = Color.White,
+            patternColor = Color.White,
+            eyeColor = Color(0xFF2E9E48),
+            rightEyeColor = Color(0xFF1E88E5),
+            headColor = Color(0xFFEBE4D6),
+            costCoins = 0
         )
     )
 
@@ -195,5 +243,15 @@ object CatCustomizationCatalog {
             blue = (primaryColor.blue * 0.58f).coerceIn(0f, 1f),
             alpha = 1f
         )
+    }
+
+    /**
+     * Resolves the consistent head & face coat color for the active cat type
+     * (e.g., Luna's warm off-white face) regardless of environment or lighting.
+     */
+    fun resolveHeadColorForCatType(primaryColor: Color, explicitHeadColor: Color? = null): Color {
+        if (explicitHeadColor != null) return explicitHeadColor
+        val matchedProfile = catProfiles.firstOrNull { it.defaultPrimary == primaryColor }
+        return matchedProfile?.headColor ?: primaryColor
     }
 }

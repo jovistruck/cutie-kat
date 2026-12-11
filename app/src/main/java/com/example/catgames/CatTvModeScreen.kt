@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,10 +38,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -52,7 +54,9 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
@@ -62,8 +66,9 @@ import com.example.catgames.ui.theme.CatBrownText
 import com.example.catgames.ui.theme.CatOrange
 import com.example.catgames.ui.theme.CatOrangeDark
 import com.example.catgames.ui.theme.CatSurface
+import com.example.catgames.ui.theme.GhibliGold
+import com.example.catgames.ui.theme.GhibliWashi
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -294,27 +299,146 @@ private fun createRandomizedChannelScene(seed: Int): RandomizedChannelScene {
 @Composable
 fun CatTvModeScreen(
     catName: String,
+    catNickname: String = "",
     primaryColor: Color,
     secondaryColor: Color,
     eyeColor: Color,
+    rightEyeColor: Color = eyeColor,
+    equippedAccessory: CatAccessory = CatAccessory.NONE,
     propColor: Color,
+    bedColor: Color = CatCustomizationCatalog.DEFAULT_BED_COLOR,
+    selectedRoom: HouseRoom = HouseRoom.LIVING_ROOM,
+    dailyFavoriteRoom: HouseRoom = HouseRoom.LIVING_ROOM,
+    affectionXp: Int = 0,
+    discoveredSecrets: Set<String> = emptySet(),
+    visitedRooms: Set<String> = emptySet(),
+    secretTrackerState: SecretTrackerState = SecretTrackerState(),
+    collectedStickers: Set<String> = emptySet(),
+    toyUsageCounts: Map<String, Int> = emptyMap(),
     pawCoins: Int,
+    unlockedIds: Set<String> = emptySet(),
     isSoundEnabled: Boolean,
     onToggleSound: () -> Unit,
     onEarnCoins: (Int) -> Unit,
+    onAddAffection: (Int) -> Unit = {},
+    onRecordDiscovery: (SecretDefinition) -> Boolean = { false },
+    onUpdateSecretTrackerState: (SecretTrackerState) -> Unit = {},
+    onRecordToyPlay: (PetAction) -> Unit = {},
+    onUnlockItem: (String, Int) -> Boolean = { _, _ -> false },
+    onSelectCatProfile: (CatProfile) -> Unit = {},
+    onSelectPropColor: (Color) -> Unit = {},
+    onSelectBedColor: (Color) -> Unit = {},
+    onSelectRoom: (HouseRoom) -> Unit = {},
     onNavigateHome: () -> Unit,
     onNavigatePetMode: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val scope = rememberCoroutineScope()
+    val haptic = LocalHapticFeedback.current
+    val displayName = catNickname.ifBlank { catName }
     var currentChannel by remember { mutableStateOf(CatTvChannel.BIRD_GARDEN) }
     var channelSeed by remember { mutableIntStateOf(Random.nextInt()) }
     var currentAntic by remember { mutableStateOf<CatTvAntic?>(null) }
+    var anticTriggerId by remember { mutableIntStateOf(0) }
+    var recentAntics by remember { mutableStateOf<List<CatTvAntic>>(emptyList()) }
     var isLampOn by remember { mutableStateOf(true) }
     var isTvPowerOn by remember { mutableStateOf(true) }
     var isTvKnockedDown by remember { mutableStateOf(false) }
     var popcornLevel by remember { mutableIntStateOf(5) }
     val anticProgress = remember { Animatable(0f) }
+
+    // Existing Studio dialog + full Care actions (Cat Nap, Fish, Milk, Toilet & Shower) inside Cat TV Mode
+    var showStudioDialog by remember { mutableStateOf(false) }
+    var activeCareAction by remember { mutableStateOf<PetAction?>(null) }
+    var careTriggerId by remember { mutableIntStateOf(0) }
+    val careProgress = remember { Animatable(0f) }
+    var busyNotice by remember { mutableStateOf<String?>(null) }
+    var discoveryToast by remember { mutableStateOf<String?>(null) }
+    var localTrackerState by remember { mutableStateOf(secretTrackerState) }
+    var localDiscoveredIds by remember { mutableStateOf(discoveredSecrets) }
+    LaunchedEffect(secretTrackerState) {
+        localTrackerState = secretTrackerState
+    }
+    LaunchedEffect(discoveredSecrets) {
+        localDiscoveredIds = localDiscoveredIds + discoveredSecrets
+    }
+
+    // Strict single-action lock ensuring the cat only performs ONE activity at a time in Cat TV Mode!
+    val tvActionLock = remember { CatActionLock() }
+    var activeCareToken by remember { mutableStateOf<Long?>(null) }
+    var activeAnticToken by remember { mutableStateOf<Long?>(null) }
+
+    val isBusyLocked = activeCareAction != null || currentAntic != null
+    val favoriteToy = remember(toyUsageCounts) { CutieKatProgression.favoriteToyFromCounts(toyUsageCounts) }
+
+    // Smooth pose cross-fading between Cat TV antics, Care actions & idle watching
+    val tvBlendHolder = remember { TvPoseBlendHolder() }
+    val tvBlendAnim = remember { Animatable(1f) }
+    val tvBlendKey = Triple(currentAntic, anticTriggerId, Pair(activeCareAction, careTriggerId))
+    var activeTvBlendKey by remember { mutableStateOf<Any>(tvBlendKey) }
+    LaunchedEffect(tvBlendKey) {
+        if (activeTvBlendKey != tvBlendKey) {
+            tvBlendAnim.snapTo(0f)
+            activeTvBlendKey = tvBlendKey
+            tvBlendAnim.animateTo(1f, animationSpec = tween(durationMillis = 190, easing = LinearEasing))
+        }
+    }
+
+    val latestOnEarnCoins by rememberUpdatedState(onEarnCoins)
+    val latestOnAddAffection by rememberUpdatedState(onAddAffection)
+    val latestOnRecordDiscovery by rememberUpdatedState(onRecordDiscovery)
+    val latestOnUpdateSecretTrackerState by rememberUpdatedState(onUpdateSecretTrackerState)
+    val latestOnRecordToyPlay by rememberUpdatedState(onRecordToyPlay)
+    val latestActiveCareAction by rememberUpdatedState(activeCareAction)
+    val latestCurrentAntic by rememberUpdatedState(currentAntic)
+    val latestSelectedRoom by rememberUpdatedState(selectedRoom)
+    val latestEquippedAccessory by rememberUpdatedState(equippedAccessory)
+    val latestAffectionXp by rememberUpdatedState(affectionXp)
+    val latestVisitedRooms by rememberUpdatedState(visitedRooms)
+    val latestCollectedStickersCount by rememberUpdatedState(collectedStickers.size)
+    val latestFavoriteToy by rememberUpdatedState(favoriteToy)
+    val latestIsLampOn by rememberUpdatedState(isLampOn)
+
+    fun showBusyFeedback(active: PetAction? = null) {
+        // Hide activity/status labels for all non-care actions; only display for the 5 core Care actions!
+        val careAction = (active ?: latestActiveCareAction)?.takeIf { it.isCareAction } ?: return
+        busyNotice = "$displayName is ${careAction.busyLabel} right now!"
+    }
+
+    fun dispatchCareSecretEvent(event: SecretEvent) {
+        val roomNow = latestSelectedRoom
+        val ctx = SecretContext(
+            room = roomNow,
+            weather = WorldWeather.SUNNY_BREEZE,
+            isLampOn = latestIsLampOn,
+            isWindowNight = false,
+            equippedAccessory = latestEquippedAccessory,
+            isDailyFavoriteRoom = roomNow == dailyFavoriteRoom,
+            petStreak = 0,
+            livingRoomTailPetCount = 0,
+            affectionXp = latestAffectionXp,
+            visitedRooms = latestVisitedRooms,
+            collectedStickersCount = latestCollectedStickersCount,
+            favoriteToy = latestFavoriteToy
+        )
+        val (nextTracker, unlockedList) = SecretEngine.evaluate(
+            currentState = localTrackerState,
+            event = event,
+            ctx = ctx,
+            alreadyDiscoveredIds = localDiscoveredIds
+        )
+        if (nextTracker != localTrackerState) {
+            localTrackerState = nextTracker
+            latestOnUpdateSecretTrackerState(nextTracker)
+        }
+        unlockedList.forEach { secret ->
+            val isNew = latestOnRecordDiscovery(secret)
+            if (isNew) {
+                localDiscoveredIds = localDiscoveredIds + secret.id
+                CatSoundEngine.playSecretDiscoveryFanfare(secret.rarity)
+                discoveryToast = "✨ ${secret.rarity.label} Secret: ${secret.emoji} ${secret.title}! (+${secret.rewardCoins}🐾)"
+            }
+        }
+    }
 
     // Every time the user & cat watch a channel, generate a randomized scene with the same perspective & theme!
     val randomizedScene = remember(currentChannel, channelSeed) {
@@ -351,17 +475,34 @@ fun CatTvModeScreen(
         isTvKnockedDown = false
     }
 
-    fun triggerAntic(antic: CatTvAntic) {
+    fun pickFreshTvAntic(): CatTvAntic {
+        val candidates = CatTvAntic.entries.filter { it !in recentAntics.takeLast(2) }
+            .ifEmpty { CatTvAntic.entries }
+        return candidates.random()
+    }
+
+    fun triggerAntic(antic: CatTvAntic, isAutonomous: Boolean = false) {
+        // Strict Single Active Action Rule: never overlap, restart, or interrupt any active care/TV action!
+        if (tvActionLock.isBusy || latestActiveCareAction != null || latestCurrentAntic != null) {
+            if (!isAutonomous) showBusyFeedback()
+            return
+        }
+        val token = tvActionLock.tryStart(
+            actionId = "TV_${antic.name}",
+            busyLabel = antic.title,
+            isAutonomous = isAutonomous
+        ) ?: return
+        activeAnticToken = token
+
         if (antic != CatTvAntic.KNOCK_TV_DOWN && isTvKnockedDown) {
             isTvKnockedDown = false
         }
+        recentAntics = (recentAntics + antic).takeLast(4)
         currentAntic = antic
+        anticTriggerId++
         when (antic) {
             CatTvAntic.SLAP_SCREEN -> CatSoundEngine.playForAction(PetAction.SCRATCH_WALL)
-            CatTvAntic.MEOWY_CHATTER -> {
-                CatSoundEngine.playMeow()
-                CatSoundEngine.playChirp()
-            }
+            CatTvAntic.MEOWY_CHATTER -> CatSoundEngine.playForAction(PetAction.MEOW)
             CatTvAntic.COUCH_POPCORN -> {
                 if (popcornLevel > 1) popcornLevel-- else popcornLevel = 5
                 CatSoundEngine.playForAction(PetAction.FEED_FISH)
@@ -378,29 +519,105 @@ fun CatTvModeScreen(
             CatTvAntic.ZOOMIES -> CatSoundEngine.playForAction(PetAction.JUMPING_AROUND)
             CatTvAntic.ULTRA_ZOOMIES -> CatSoundEngine.playForAction(PetAction.ULTRA_ZOOMIES)
         }
-        onEarnCoins(5)
-        scope.launch {
-            anticProgress.snapTo(0f)
-            anticProgress.animateTo(
-                targetValue = 1f,
-                animationSpec = tween(durationMillis = antic.durationMs, easing = LinearEasing)
-            )
-            if (currentAntic == antic) {
-                currentAntic = null
-                if (antic == CatTvAntic.KNOCK_TV_DOWN) {
-                    isTvKnockedDown = false
-                }
-            }
+        latestOnEarnCoins(5)
+    }
+
+    fun triggerCareAction(careAction: PetAction) {
+        if (!careAction.isCareAction) return
+        if (tvActionLock.isBusy || latestActiveCareAction != null || latestCurrentAntic != null) {
+            showBusyFeedback()
+            return
+        }
+        val token = tvActionLock.tryStart(
+            actionId = careAction.name,
+            busyLabel = careAction.busyLabel,
+            isAutonomous = false
+        ) ?: return
+        activeCareToken = token
+
+        isTvKnockedDown = false
+        busyNotice = null
+
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        val favBonus = if (latestSelectedRoom == dailyFavoriteRoom) 4 else 0
+        latestOnAddAffection(8 + favBonus)
+        latestOnRecordToyPlay(careAction)
+        if (careAction.isLockedActivity) {
+            latestOnEarnCoins(5)
+        }
+        dispatchCareSecretEvent(SecretEvent.ActionTriggered(careAction))
+
+        activeCareAction = careAction
+        careTriggerId++
+        CatSoundEngine.playForAction(careAction)
+    }
+
+    fun handleDirectCatTap() {
+        if (tvActionLock.isBusy || latestActiveCareAction != null || latestCurrentAntic != null) {
+            showBusyFeedback()
+            return
+        }
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        triggerAntic(pickFreshTvAntic(), isAutonomous = false)
+    }
+
+    LaunchedEffect(busyNotice) {
+        if (busyNotice != null) {
+            delay(1800L)
+            busyNotice = null
         }
     }
 
-    // Autonomous funny TV antics every few seconds when idle so the cat naturally reacts to the TV!
-    LaunchedEffect(currentAntic, isTvPowerOn) {
-        if (currentAntic == null && isTvPowerOn) {
-            delay(5800L)
-            if (currentAntic == null && isTvPowerOn) {
-                val randomAntic = CatTvAntic.entries.random()
-                triggerAntic(randomAntic)
+    LaunchedEffect(discoveryToast) {
+        if (discoveryToast != null) {
+            delay(3200L)
+            discoveryToast = null
+        }
+    }
+
+    LaunchedEffect(careTriggerId) {
+        val care = activeCareAction ?: return@LaunchedEffect
+        val token = activeCareToken
+        careProgress.snapTo(0f)
+        careProgress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = care.durationMs, easing = LinearEasing)
+        )
+        // Complete all progression & secret updates BEFORE releasing the single-action lock!
+        dispatchCareSecretEvent(SecretEvent.ActionCompleted(care))
+        busyNotice = null
+        if (token != null) tvActionLock.complete(token) else tvActionLock.reset()
+        activeCareToken = null
+        if (activeCareAction == care) {
+            activeCareAction = null
+        }
+    }
+
+    LaunchedEffect(anticTriggerId) {
+        val antic = currentAntic ?: return@LaunchedEffect
+        val token = activeAnticToken
+        anticProgress.snapTo(0f)
+        anticProgress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = antic.durationMs, easing = LinearEasing)
+        )
+        if (antic == CatTvAntic.KNOCK_TV_DOWN) {
+            isTvKnockedDown = false
+        }
+        busyNotice = null
+        if (token != null) tvActionLock.complete(token) else tvActionLock.reset()
+        activeAnticToken = null
+        if (currentAntic == antic) {
+            currentAntic = null
+        }
+    }
+
+    // Autonomous funny TV antics every few seconds when idle so the cat naturally reacts to the TV without overlapping or repeating!
+    LaunchedEffect(currentAntic, activeCareAction, isTvPowerOn, showStudioDialog) {
+        if (!tvActionLock.isBusy && currentAntic == null && activeCareAction == null && isTvPowerOn && !showStudioDialog) {
+            delay(Random.nextLong(5200L, 6800L))
+            if (!tvActionLock.isBusy && latestCurrentAntic == null && latestActiveCareAction == null && isTvPowerOn && !showStudioDialog) {
+                triggerAntic(pickFreshTvAntic(), isAutonomous = true)
             }
         }
     }
@@ -414,13 +631,14 @@ fun CatTvModeScreen(
     ) {
         // 1. TOP NAVIGATION & STATUS BAR (All buttons & Paw Coins have clear emojis!)
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -453,6 +671,32 @@ fun CatTvModeScreen(
                 ) {
                     Text(
                         text = "🏡 Pet Mode",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp,
+                        color = CatBrownText,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                    )
+                }
+
+                // Existing Studio accessible directly from Cat TV Mode!
+                Surface(
+                    modifier = Modifier
+                        .alpha(if (isBusyLocked) 0.45f else 1f)
+                        .clip(CircleShape)
+                        .border(2.dp, CatOrangeDark, CircleShape)
+                        .clickable(role = Role.Button) {
+                            if (tvActionLock.isBusy || latestActiveCareAction != null || latestCurrentAntic != null) {
+                                showBusyFeedback()
+                            } else {
+                                showStudioDialog = true
+                            }
+                        },
+                    shape = CircleShape,
+                    color = Color(0xFFFFE082),
+                    shadowElevation = 3.dp
+                ) {
+                    Text(
+                        text = "🎨 Studio",
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp,
                         color = CatBrownText,
@@ -557,48 +801,39 @@ fun CatTvModeScreen(
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        // 3. INTERACTIVE LIVING ROOM TV STAGE (Uses BoxWithConstraints for exact prop-to-cat alignment!)
+        // 3. INTERACTIVE LIVING ROOM TV STAGE (Direct cat taps control the cat; tapping elsewhere only toggles TV/lamp hardware!)
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
                 .clip(RoundedCornerShape(28.dp))
                 .border(3.dp, CatOrange.copy(alpha = 0.45f), RoundedCornerShape(28.dp))
-                .pointerInput(isLampOn, isTvPowerOn, currentChannel) {
+                .pointerInput(Unit) {
                     detectTapGestures { tap ->
+                        if (tvActionLock.isBusy || latestActiveCareAction != null || latestCurrentAntic != null) {
+                            showBusyFeedback()
+                            return@detectTapGestures
+                        }
                         val nx = tap.x / size.width.coerceAtLeast(1).toFloat()
                         val ny = tap.y / size.height.coerceAtLeast(1).toFloat()
                         when {
-                            // 1. Tap Floor Lamp on Left (nx in 0.04..0.20, ny in 0.20..0.70) -> Toggle Lamp ON/OFF
+                            // 1. Tap Floor Lamp on Left -> Toggle Lamp ON/OFF (does not move or trigger cat)
                             nx in 0.04f..0.20f && ny in 0.20f..0.70f -> {
                                 isLampOn = !isLampOn
                                 CatSoundEngine.playSwitchClick()
                             }
-                            // 2. Tap TV Power Button (bottom right corner of TV bezel) -> Toggle TV Power
-                            nx in 0.70f..0.79f && ny in 0.46f..0.54f -> {
+                            // 2. Tap TV Power Button -> Toggle TV Power (does not move or trigger cat)
+                            nx in 0.68f..0.79f && ny in 0.48f..0.56f -> {
                                 isTvPowerOn = !isTvPowerOn
                                 CatSoundEngine.playSwitchClick()
                             }
-                            // 3. Tap TV Screen (nx in 0.23..0.77, ny in 0.16..0.52) -> Slap Screen!
-                            nx in 0.23f..0.77f && ny in 0.16f..0.52f -> {
-                                if (!isTvPowerOn) {
-                                    isTvPowerOn = true
-                                    CatSoundEngine.playSwitchClick()
-                                } else {
-                                    triggerAntic(CatTvAntic.SLAP_SCREEN)
-                                }
+                            // 3. Tap TV Screen ONLY when TV is powered off -> Power TV back on (does not move or trigger cat)
+                            nx in 0.23f..0.77f && ny in 0.16f..0.52f && !isTvPowerOn -> {
+                                isTvPowerOn = true
+                                CatSoundEngine.playSwitchClick()
                             }
-                            // 4. Tap Popcorn Bowl on Floor (left-center floor nx in 0.14..0.34, ny in 0.72..0.96) -> Munch Popcorn!
-                            nx in 0.14f..0.34f && ny in 0.72f..0.96f -> {
-                                triggerAntic(CatTvAntic.COUCH_POPCORN)
-                            }
-                            // 5. Tap Remote Control on Floor (right-center floor nx in 0.66..0.86, ny in 0.72..0.96) -> Step on Remote!
-                            nx in 0.66f..0.86f && ny in 0.72f..0.96f -> {
-                                triggerAntic(CatTvAntic.STEP_ON_REMOTE)
-                            }
-                            else -> {
-                                triggerAntic(CatTvAntic.MEOWY_CHATTER)
-                            }
+                            // Tapping anywhere else on the stage must NOT move, redirect, or trigger cat interactions!
+                            else -> Unit
                         }
                     }
                 }
@@ -606,10 +841,23 @@ fun CatTvModeScreen(
             val stageW = maxWidth.value
             val stageH = maxHeight.value
             val p = anticProgress.value
+            val careP = careProgress.value
+            val careNow = activeCareAction
             val baseFloorY = (stageH * 0.36f - 64f).coerceAtLeast(24f)
 
+            // Camera scrolls 100% to the LEFT when taking a Shower in the Bathroom (identical to Pet Mode!)
+            val cameraPanFraction = if (careNow == PetAction.SHOWER_BREAK) {
+                when {
+                    careP < 0.14f -> (careP / 0.14f).coerceIn(0f, 1f)
+                    careP < 0.86f -> 1f
+                    else -> ((1f - careP) / 0.14f).coerceIn(0f, 1f)
+                }
+            } else {
+                0f
+            }
+
             // Calculate TV tilt/fall angle when the cat knocks the TV down!
-            val tvKnockFallProgress = if (currentAntic == CatTvAntic.KNOCK_TV_DOWN) {
+            val tvKnockFallProgress = if (careNow == null && currentAntic == CatTvAntic.KNOCK_TV_DOWN) {
                 when {
                     p < 0.28f -> sin((p / 0.28f) * PI.toFloat() * 4f) * 0.12f // Shove wobble
                     p < 0.44f -> ((p - 0.28f) / 0.16f).coerceIn(0f, 1f)       // Tips & crashes down flat!
@@ -627,7 +875,7 @@ fun CatTvModeScreen(
             }
 
             // Compute EXACT Aligned Cat Position & Articulation Pose relative to stageW & stageH!
-            val catPose: CatArticulationPose = when (currentAntic) {
+            val rawCatPose: CatArticulationPose = when (currentAntic) {
                 CatTvAntic.SLAP_SCREEN -> {
                     // Aligned directly on the media stand in front of the TV screen (y = 0.36h..0.52h), batting at the screen!
                     val targetX = sin(tvPhase * PI.toFloat() * 2f) * (stageW * 0.14f)
@@ -866,32 +1114,114 @@ fun CatTvModeScreen(
                         headReachX = track * 6f,
                         earTwitchDeg = cos(tvPhase * PI.toFloat() * 4f) * 4f,
                         tailPhase = tvPhase * PI.toFloat() * 4f,
+                        tailPose = if (isWatchingTv) CatTailPose.SWISHING else CatTailPose.CURIOUS_QUESTION,
                         eyeState = CatEyeState.WIDE_PLAYFUL,
                         lookingAtScreen = isWatchingTv
                     )
                 }
             }
+            val safeMaxX = (stageW * 0.5f - 58f).coerceAtLeast(24f)
+            val safeMinY = -(stageH * 0.5f - 58f)
+            val safeMaxY = (stageH * 0.5f - 66f).coerceAtLeast(baseFloorY + 18f)
+            val boundedTvPose = if (careNow != null) {
+                computeRealisticCatPose(
+                    action = careNow,
+                    progress = careP,
+                    idleTimeSec = lookClock * 7f,
+                    stageWidthDp = stageW,
+                    stageHeightDp = stageH,
+                    selectedRoom = selectedRoom
+                )
+            } else {
+                rawCatPose.copy(
+                    offsetXDp = rawCatPose.offsetXDp.coerceIn(-safeMaxX, safeMaxX),
+                    offsetYDp = rawCatPose.offsetYDp.coerceIn(safeMinY, safeMaxY),
+                    tailPose = when (currentAntic) {
+                        CatTvAntic.SLAP_SCREEN, CatTvAntic.MEOWY_CHATTER -> CatTailPose.SWISHING
+                        CatTvAntic.PEEK_BEHIND_TV, CatTvAntic.TOP_OF_TV -> CatTailPose.CURIOUS_QUESTION
+                        CatTvAntic.ZOOMIES, CatTvAntic.ULTRA_ZOOMIES -> CatTailPose.EXCITED_PUFF
+                        CatTvAntic.COUCH_POPCORN -> CatTailPose.STRAIGHT_UP
+                        CatTvAntic.KNOCK_TV_DOWN -> CatTailPose.PLAYFUL_WHIP
+                        CatTvAntic.STEP_ON_REMOTE -> CatTailPose.CURLED
+                        null -> rawCatPose.tailPose
+                    }
+                )
+            }
+            if (tvBlendHolder.lastKey != null && tvBlendHolder.lastKey != tvBlendKey) {
+                tvBlendHolder.fromPose = tvBlendHolder.lastPose
+                tvBlendHolder.lastKey = tvBlendKey
+            } else if (tvBlendHolder.lastKey == null) {
+                tvBlendHolder.lastKey = tvBlendKey
+            }
+            val effectiveTvBlend = if (activeTvBlendKey != tvBlendKey) 0f else tvBlendAnim.value
+            val catPose = tvBlendHolder.fromPose?.let { from ->
+                if (effectiveTvBlend < 0.999f) lerpCatPose(from, boundedTvPose, effectiveTvBlend) else boundedTvPose
+            } ?: boundedTvPose
+            tvBlendHolder.lastPose = catPose
 
-            // LAYER 1: TV Lounge Wall, Floor, Rug & Lamp (drawn behind everything)
+            // LAYER 1: TV Lounge Wall, Floor, Rug & Lamp + Bathroom Camera Pan + Care Background Props
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val w = size.width
                 val h = size.height
                 val floorTop = h * 0.70f
-                drawTvLoungeRoomBase(
-                    w = w,
-                    h = h,
-                    floorTop = floorTop,
-                    isLampOn = isLampOn,
-                    propColor = propColor
-                )
+                val cameraScrollRightPx = w * cameraPanFraction
+
+                if (cameraPanFraction < 1f) {
+                    withTransform({
+                        translate(left = cameraScrollRightPx, top = 0f)
+                    }) {
+                        drawTvLoungeRoomBase(
+                            w = w,
+                            h = h,
+                            floorTop = floorTop,
+                            isLampOn = isLampOn,
+                            propColor = propColor
+                        )
+                        // Dim room behind the cat when lamp is turned off so cat coat/face colors stay consistent
+                        if (!isLampOn) {
+                            drawRect(
+                                color = Color(0xFF101426).copy(alpha = 0.24f),
+                                topLeft = Offset.Zero,
+                                size = Size(w, h)
+                            )
+                        }
+                    }
+                }
+                if (cameraPanFraction > 0f) {
+                    withTransform({
+                        translate(left = -w * (1f - cameraPanFraction), top = 0f)
+                    }) {
+                        drawFullBathroomScene(
+                            w = w,
+                            h = h,
+                            floorTop = floorTop,
+                            propColor = propColor
+                        )
+                    }
+                }
+                if (careNow != null) {
+                    drawActivePropBackgroundLayer(
+                        action = careNow,
+                        progress = careP,
+                        w = w,
+                        h = h,
+                        floorTop = floorTop,
+                        propColor = propColor,
+                        cameraPanFraction = cameraPanFraction,
+                        boxTrainXFraction = 0f,
+                        waterCupPropIndex = 1
+                    )
+                }
             }
 
-            // LAYER 2A: If the cat is PEEKING BEHIND THE TV, draw the cat BEFORE the TV & Stand so its body is literally behind the TV!
-            if (currentAntic == CatTvAntic.PEEK_BEHIND_TV) {
+            // LAYER 2A: If the cat is PEEKING BEHIND THE TV (and not in a Care action), draw the cat BEFORE the TV & Stand!
+            if (careNow == null && currentAntic == CatTvAntic.PEEK_BEHIND_TV) {
                 RealisticCatView(
                     primaryColor = primaryColor,
                     secondaryColor = secondaryColor,
                     eyeColor = eyeColor,
+                    rightEyeColor = rightEyeColor,
+                    accessory = equippedAccessory,
                     pose = catPose,
                     modifier = Modifier
                         .size(150.dp)
@@ -903,37 +1233,44 @@ fun CatTvModeScreen(
                             )
                         }
                         .clickable {
-                            val nextAntic = CatTvAntic.entries.random()
-                            triggerAntic(nextAntic)
+                            handleDirectCatTap()
                         }
                 )
             }
 
-            // LAYER 3: Media Console Stand & Widescreen Flat-Panel TV (with randomized broadcast & Knock-Down physics!)
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val w = size.width
-                val h = size.height
-                val floorTop = h * 0.70f
-                drawTvAndStand(
-                    w = w,
-                    h = h,
-                    floorTop = floorTop,
-                    isTvPowerOn = isTvPowerOn,
-                    tvKnockFallProgress = tvKnockFallProgress,
-                    currentAntic = currentAntic,
-                    anticProgress = p,
-                    channel = currentChannel,
-                    scene = randomizedScene,
-                    tvPhase = tvPhase
-                )
+            // LAYER 3: Media Console Stand & Widescreen Flat-Panel TV (pans smoothly right during Shower Bathroom pan)
+            if (cameraPanFraction < 1f) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val w = size.width
+                    val h = size.height
+                    val floorTop = h * 0.70f
+                    withTransform({
+                        translate(left = w * cameraPanFraction, top = 0f)
+                    }) {
+                        drawTvAndStand(
+                            w = w,
+                            h = h,
+                            floorTop = floorTop,
+                            isTvPowerOn = isTvPowerOn,
+                            tvKnockFallProgress = tvKnockFallProgress,
+                            currentAntic = if (careNow == null) currentAntic else null,
+                            anticProgress = p,
+                            channel = currentChannel,
+                            scene = randomizedScene,
+                            tvPhase = tvPhase
+                        )
+                    }
+                }
             }
 
-            // LAYER 2B: For all other actions, draw the Cat in front of the TV & Stand!
-            if (currentAntic != CatTvAntic.PEEK_BEHIND_TV) {
+            // LAYER 2B: For all other actions (including Care actions!), draw the Cat in front of the TV & Stand!
+            if (careNow != null || currentAntic != CatTvAntic.PEEK_BEHIND_TV) {
                 RealisticCatView(
                     primaryColor = primaryColor,
                     secondaryColor = secondaryColor,
                     eyeColor = eyeColor,
+                    rightEyeColor = rightEyeColor,
+                    accessory = equippedAccessory,
                     pose = catPose,
                     modifier = Modifier
                         .size(150.dp)
@@ -945,65 +1282,196 @@ fun CatTvModeScreen(
                             )
                         }
                         .clickable {
-                            val nextAntic = CatTvAntic.entries.random()
-                            triggerAntic(nextAntic)
+                            handleDirectCatTap()
                         }
                 )
             }
 
-            // LAYER 4: Foreground Props (Popcorn Bowl, Remote Control, Paw-Slap Ripples, Ultra Zoomies streaks, & Lamp Dimming)
+            // LAYER 4: Foreground Props (TV lounge props + Care action foreground props: Milk Bowl, Fish, Litter Box, Bathtub, Zzz!)
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val w = size.width
                 val h = size.height
                 val floorTop = h * 0.70f
-                drawTvForegroundProps(
-                    w = w,
-                    h = h,
-                    floorTop = floorTop,
-                    popcornLevel = popcornLevel,
-                    currentAntic = currentAntic,
-                    anticProgress = p,
-                    tvPhase = tvPhase,
-                    isLampOn = isLampOn
-                )
+                if (cameraPanFraction < 1f) {
+                    withTransform({
+                        translate(left = w * cameraPanFraction, top = 0f)
+                    }) {
+                        drawTvForegroundProps(
+                            w = w,
+                            h = h,
+                            floorTop = floorTop,
+                            popcornLevel = popcornLevel,
+                            currentAntic = if (careNow == null) currentAntic else null,
+                            anticProgress = p,
+                            tvPhase = tvPhase,
+                            isLampOn = isLampOn
+                        )
+                    }
+                }
+                if (careNow != null) {
+                    drawActivePropForegroundLayer(
+                        action = careNow,
+                        progress = careP,
+                        w = w,
+                        h = h,
+                        floorTop = floorTop,
+                        propColor = propColor,
+                        selectedRoom = selectedRoom,
+                        cameraPanFraction = cameraPanFraction,
+                        boxTrainXFraction = 0f,
+                        boxTrainDirection = 1f,
+                        waterCupPropIndex = 1
+                    )
+                    drawSpecialReactionAndAffectionEffects(
+                        action = careNow,
+                        progress = careP,
+                        w = w,
+                        h = h,
+                        catOffsetXDp = catPose.offsetXDp,
+                        catOffsetYDp = catPose.offsetYDp,
+                        showDreamBubble = false,
+                        heartBurstProgress = 1f,
+                        heartBurstCount = 0,
+                        idleTimeSec = lookClock * 7f
+                    )
+                }
+            }
+
+            // Display Care Action Status Pill ONLY for the 5 core Care actions (Cat Nap, Fish, Milk, Toilet, Shower)
+            val statusMessage = (if (careNow != null) busyNotice else null) ?: discoveryToast ?: careNow?.let { "${it.emoji} ${it.statusBubble}" }
+            if (statusMessage != null) {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = GhibliWashi.copy(alpha = 0.94f),
+                    shadowElevation = 4.dp,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 10.dp, start = 14.dp, end = 14.dp)
+                        .border(1.5.dp, GhibliGold.copy(alpha = 0.55f), RoundedCornerShape(18.dp))
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = statusMessage,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = CatBrownText
+                        )
+                        if (careNow != null && busyNotice == null && discoveryToast == null) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            LinearProgressIndicator(
+                                progress = { careP.coerceIn(0f, 1f) },
+                                color = CatOrange,
+                                trackColor = Color(0xFFFFE0B2),
+                                modifier = Modifier
+                                    .width(120.dp)
+                                    .height(4.dp)
+                                    .clip(RoundedCornerShape(2.dp))
+                            )
+                        }
+                    }
+                }
             }
         }
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        // 4. FUNNY TV ANTICS BAR (Every button has an emoji!)
-        Row(
+        // 4. CORE CARE DOCK IN CAT TV MODE (Milk, Fish, Toilet, Shower & Cat Nap — identical to Pet Mode!)
+        Text(
+            text = "🍿 $displayName's TV Lounge • Tap $displayName directly to play, or use Care below!",
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = CatBrownText.copy(alpha = 0.78f),
+            maxLines = 1
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                .border(1.5.dp, GhibliGold.copy(alpha = 0.45f), RoundedCornerShape(22.dp)),
+            shape = RoundedCornerShape(22.dp),
+            color = GhibliWashi
         ) {
-            CatTvAntic.entries.forEach { antic ->
-                val isSelected = currentAntic == antic
-                Surface(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(18.dp))
-                        .border(
-                            width = 1.5.dp,
-                            color = if (isSelected) CatOrangeDark else Color(0xFFFFCC99),
-                            shape = RoundedCornerShape(18.dp)
-                        )
-                        .clickable { triggerAntic(antic) },
-                    shape = RoundedCornerShape(18.dp),
-                    color = if (isSelected) CatOrange else CatSurface
-                ) {
-                    Text(
-                        text = "${antic.emoji} ${antic.title}",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = if (isSelected) Color.White else CatBrownText,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-                    )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                PetAction.careActions.forEach { careAction ->
+                    val isSelected = activeCareAction == careAction
+                    val enabled = !isBusyLocked
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .alpha(if (enabled || isSelected) 1f else 0.45f)
+                            .clip(RoundedCornerShape(16.dp))
+                            .border(
+                                width = 1.5.dp,
+                                color = if (isSelected) CatOrangeDark else Color(0xFFE6C8A5),
+                                shape = RoundedCornerShape(16.dp)
+                            )
+                            .clickable(enabled = enabled) {
+                                triggerCareAction(careAction)
+                            },
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (isSelected) CatOrange else CatSurface
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 7.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = careAction.emoji,
+                                fontSize = 18.sp
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = careAction.title,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = if (isSelected) Color.White else CatBrownText,
+                                maxLines = 1
+                            )
+                        }
+                    }
                 }
             }
         }
     }
+
+    // Reuses the EXACT existing Studio dialog (no duplicate Studio screens or menus!)
+    if (showStudioDialog) {
+        CatCustomizationDialog(
+            catName = catName,
+            primaryColor = primaryColor,
+            secondaryColor = secondaryColor,
+            eyeColor = eyeColor,
+            rightEyeColor = rightEyeColor,
+            equippedAccessory = equippedAccessory,
+            propColor = propColor,
+            bedColor = bedColor,
+            selectedRoom = selectedRoom,
+            pawCoins = pawCoins,
+            unlockedIds = unlockedIds,
+            onUnlockItem = onUnlockItem,
+            onSelectCatProfile = onSelectCatProfile,
+            onSelectPropColor = onSelectPropColor,
+            onSelectBedColor = onSelectBedColor,
+            onSelectRoom = onSelectRoom,
+            onDismiss = { showStudioDialog = false }
+        )
+    }
 }
+
+private class TvPoseBlendHolder(
+    var lastKey: Any? = null,
+    var lastPose: CatArticulationPose = CatArticulationPose(),
+    var fromPose: CatArticulationPose? = null
+)
 
 private fun DrawScope.drawTvLoungeRoomBase(
     w: Float,
@@ -1155,6 +1623,19 @@ private fun DrawScope.drawTvAndStand(
                 size = Size(scrW, scrH),
                 cornerRadius = CornerRadius(10f, 10f)
             )
+            if (showCracks) {
+                clipRect(left = scrLeft, top = scrTop, right = scrLeft + scrW, bottom = scrTop + scrH) {
+                    drawTvShatteredCracksAndGlitch(
+                        scrLeft = scrLeft,
+                        scrTop = scrTop,
+                        scrW = scrW,
+                        scrH = scrH,
+                        anticProgress = anticProgress,
+                        tvPhase = tvPhase,
+                        isGlitching = false
+                    )
+                }
+            }
         } else {
             drawRoundRect(
                 color = channel.screenBg,
@@ -1752,14 +2233,5 @@ private fun DrawScope.drawTvForegroundProps(
                 style = Stroke(width = 3.5f)
             )
         }
-    }
-
-    // 5. Dim overlay when lamp is turned off for cozy movie-night ambiance
-    if (!isLampOn) {
-        drawRect(
-            color = Color(0xFF101426).copy(alpha = 0.24f),
-            topLeft = Offset.Zero,
-            size = Size(w, h)
-        )
     }
 }

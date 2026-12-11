@@ -1,6 +1,5 @@
 package com.example.catgames
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -35,9 +34,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -45,35 +44,48 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.example.catgames.ui.theme.CatBrownText
 import com.example.catgames.ui.theme.CatCream
 import com.example.catgames.ui.theme.CatOrange
 import com.example.catgames.ui.theme.CatOrangeDark
 import com.example.catgames.ui.theme.CatSurface
+import com.example.catgames.ui.theme.GhibliGold
+import com.example.catgames.ui.theme.GhibliMatchaSoft
+import com.example.catgames.ui.theme.GhibliSakura
+import com.example.catgames.ui.theme.GhibliSakuraSoft
+import com.example.catgames.ui.theme.GhibliWashi
+import java.util.Calendar
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -84,95 +96,603 @@ import kotlinx.coroutines.delay
 @Composable
 fun PetModeScreen(
     catName: String,
+    catNickname: String = "",
     primaryColor: Color,
     secondaryColor: Color,
     eyeColor: Color,
+    rightEyeColor: Color = eyeColor,
+    equippedAccessory: CatAccessory = CatAccessory.NONE,
     propColor: Color,
+    bedColor: Color = CatCustomizationCatalog.DEFAULT_BED_COLOR,
     selectedRoom: HouseRoom,
+    dailyFavoriteRoom: HouseRoom = HouseRoom.LIVING_ROOM,
+    sessionMood: CatMood = CatMood.HAPPY,
+    affectionXp: Int = 0,
+    discoveredSecrets: Set<String> = emptySet(),
+    discoveredSecretRecords: Map<String, SecretDiscoveryRecord> = emptyMap(),
+    visitedRooms: Set<String> = emptySet(),
+    secretTrackerState: SecretTrackerState = SecretTrackerState(),
+    collectedStickers: Set<String> = emptySet(),
+    toyUsageCounts: Map<String, Int> = emptyMap(),
     pawCoins: Int,
     unlockedIds: Set<String>,
     isSoundEnabled: Boolean,
     onToggleSound: () -> Unit,
     onEarnCoins: (Int) -> Unit,
+    onAddAffection: (Int) -> Unit = {},
+    onRecordDiscovery: (SecretDefinition) -> Boolean = { false },
+    onUpdateSecretTrackerState: (SecretTrackerState) -> Unit = {},
+    onCollectSticker: (CollectibleSticker) -> Boolean = { false },
+    onRecordToyPlay: (PetAction) -> Unit = {},
+    onUpdateNickname: (String) -> Unit = {},
+    onSelectAccessory: (CatAccessory) -> Unit = {},
     onUnlockItem: (String, Int) -> Boolean,
     onSelectCatProfile: (CatProfile) -> Unit,
-    onSelectPrimaryColor: (Color) -> Unit,
-    onSelectSecondaryColor: (Color) -> Unit,
     onSelectPropColor: (Color) -> Unit,
+    onSelectBedColor: (Color) -> Unit = {},
     onSelectRoom: (HouseRoom) -> Unit,
     onNavigateCatTv: () -> Unit = {},
     onNavigateHome: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
+    val displayName = catNickname.ifBlank { catName }
 
     var currentAction by remember { mutableStateOf<PetAction?>(null) }
     var actionTriggerId by remember { mutableIntStateOf(0) }
     val progress = remember { Animatable(0f) }
     var showCustomizeDialog by remember { mutableStateOf(false) }
+    var showJournalDialog by remember { mutableStateOf(false) }
+    var journalInitialTab by remember { mutableIntStateOf(0) }
 
-    // Interactive Room Props state (Lamp On/Off, Window Day/Night, Interactive Decor)
+    // Discovery presentation queue so multi-secret combos & Chain Secrets NEVER overwrite one another!
+    var discoveryRevealQueue by remember { mutableStateOf<List<SecretDefinition>>(emptyList()) }
+    val activeDiscoveryReveal = discoveryRevealQueue.firstOrNull()
+    var localTrackerState by remember { mutableStateOf(secretTrackerState) }
+    var localDiscoveredIds by remember { mutableStateOf(discoveredSecrets) }
+    LaunchedEffect(secretTrackerState) {
+        localTrackerState = secretTrackerState
+    }
+    LaunchedEffect(discoveredSecrets) {
+        localDiscoveredIds = localDiscoveredIds + discoveredSecrets
+    }
+
+    // Interactive Room Props & Living Japanese Neighborhood Atmosphere
     var isLampOn by remember { mutableStateOf(true) }
     var isWindowNight by remember { mutableStateOf(false) }
     var isDecorActive by remember { mutableStateOf(false) }
+    var weather by remember {
+        mutableStateOf(
+            when (sessionMood) {
+                CatMood.SLEEPY -> WorldWeather.GOLDEN_HOUR
+                CatMood.CURIOUS -> WorldWeather.GENTLE_RAIN
+                else -> WorldWeather.SUNNY_BREEZE
+            }
+        )
+    }
+    var activeRareEvent by remember { mutableStateOf<RareWorldEvent?>(null) }
 
-    // Interactive Cardboard Box Train rope-pull state & random prop index for Water Cup mischief
+    // Interactive Cardboard Box Train rope-pull state, Water Cup prop index, & Hide/Burst spot + variant
     var boxTrainXFraction by remember { mutableFloatStateOf(0f) }
     var boxTrainDirection by remember { mutableFloatStateOf(1f) }
     var isDraggingTrain by remember { mutableStateOf(false) }
     var waterCupPropIndex by remember { mutableIntStateOf(1) }
+    var hideVariantIndex by remember { mutableIntStateOf(0) }
+    var hideSpotIndex by remember { mutableIntStateOf(0) }
 
-    // Pet stats for rewarding UX feedback
-    var fullness by remember { mutableFloatStateOf(0.78f) }
-    var hygiene by remember { mutableFloatStateOf(0.82f) }
-    var comfort by remember { mutableFloatStateOf(0.78f) }
-    var happiness by remember { mutableFloatStateOf(0.88f) }
+    // Interactive Physical Hide-and-Seek state (uses ONLY persistent objects already in the room!)
+    var hideAndSeekState by remember { mutableStateOf(HideAndSeekState()) }
+    val hideAndSeekAnim = remember { Animatable(0f) }
 
-    fun triggerAction(action: PetAction) {
-        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-        if (action == PetAction.KNOCK_WATER_CUP) {
-            waterCupPropIndex = Random.nextInt(3)
-        }
-        currentAction = action
-        actionTriggerId++
-        CatSoundEngine.playForAction(action)
-        onEarnCoins(5)
+    // Living Personality, Autonomous Behaviour Chains, Eye Tracking & Anti-Repetition History
+    var liveMood by remember(sessionMood) { mutableStateOf(sessionMood) }
+    var pendingChainSteps by remember { mutableStateOf<List<BehaviourStep>>(emptyList()) }
+    var recentActions by remember { mutableStateOf<List<PetAction>>(emptyList()) }
+    var activeMovementPattern by remember { mutableStateOf(CatMovementPattern.SLOW_WANDER) }
+    var activeTailPose by remember { mutableStateOf<CatTailPose?>(null) }
+    var activeSitStyle by remember { mutableStateOf(CatSitStyle.STANDARD_SIT) }
+    var gazeTargetX by remember { mutableFloatStateOf(0f) }
+    var gazeTargetY by remember { mutableFloatStateOf(0f) }
+    var gazeResetTick by remember { mutableIntStateOf(0) }
+    var hasEnteredInitialRoom by remember { mutableStateOf(false) }
 
-        when (action) {
-            PetAction.FEED_MILK -> {
-                fullness = (fullness + 0.22f).coerceAtMost(1f)
-                happiness = (happiness + 0.10f).coerceAtMost(1f)
-                comfort = (comfort - 0.07f).coerceAtLeast(0.15f)
-            }
-            PetAction.FEED_FISH -> {
-                fullness = (fullness + 0.30f).coerceAtMost(1f)
-                happiness = (happiness + 0.14f).coerceAtMost(1f)
-                comfort = (comfort - 0.09f).coerceAtLeast(0.15f)
-            }
-            PetAction.TOILET_BREAK -> {
-                comfort = 1f
-                happiness = (happiness + 0.10f).coerceAtMost(1f)
-            }
-            PetAction.SHOWER_BREAK -> {
-                hygiene = 1f
-                happiness = (happiness + 0.12f).coerceAtMost(1f)
-            }
-            else -> {
-                happiness = (happiness + 0.09f).coerceAtMost(1f)
-                fullness = (fullness - 0.02f).coerceAtLeast(0.20f)
-                hygiene = (hygiene - 0.02f).coerceAtLeast(0.20f)
-            }
+    // Smooth cross-fade blending state between idle, actions, chain steps, and Hide & Seek phases (zero animation snaps!)
+    val poseBlendHolder = remember { PoseBlendHolder() }
+    val poseBlendAnim = remember { Animatable(1f) }
+    val poseBlendKey = Triple(currentAction, actionTriggerId, hideAndSeekState.phase)
+    var activeBlendKey by remember { mutableStateOf<Any>(poseBlendKey) }
+    LaunchedEffect(poseBlendKey) {
+        if (activeBlendKey != poseBlendKey) {
+            poseBlendAnim.snapTo(0f)
+            activeBlendKey = poseBlendKey
+            poseBlendAnim.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 210, easing = LinearEasing)
+            )
         }
     }
 
-    fun triggerRandomTapBehavior() {
-        val candidates = PetAction.tapBehaviors.filter { it != currentAction }
-        val next = candidates[Random.nextInt(candidates.size)]
-        triggerAction(next)
+    // Anticipation-based petting, Bedroom Dream Bubble, Watercolor Heart Bursts & Discovery Banner
+    var petStreak by remember { mutableIntStateOf(0) }
+    var livingRoomTailPetCount by remember { mutableIntStateOf(0) }
+    var showDreamBubble by remember { mutableStateOf(false) }
+    var heartBurstCount by remember { mutableIntStateOf(0) }
+    var heartBurstTriggerId by remember { mutableIntStateOf(0) }
+    val heartBurstAnim = remember { Animatable(1f) }
+    var busyNotice by remember { mutableStateOf<String?>(null) }
+    var storyToast by remember { mutableStateOf<String?>(null) }
+
+    // Strict single-action lock ensuring the cat only performs ONE activity at a time (zero overlaps/interruptions!)
+    val actionLock = remember { CatActionLock() }
+    var activeActionToken by remember { mutableStateOf<Long?>(null) }
+    var hideAndSeekToken by remember { mutableStateOf<Long?>(null) }
+
+    val isBusyLocked = currentAction != null || hideAndSeekState.phase != HideAndSeekPhase.INACTIVE
+    val bondLevel = CutieKatProgression.bondLevelFromXp(affectionXp)
+    val bondProgress = CutieKatProgression.bondProgressInLevel(affectionXp)
+    val bondTitle = CutieKatProgression.bondTitleForLevel(bondLevel)
+    val favoriteToy = remember(toyUsageCounts) { CutieKatProgression.favoriteToyFromCounts(toyUsageCounts) }
+    val roomIdentity = remember(selectedRoom) { roomIdentityFor(selectedRoom) }
+    val isTodayFavoriteRoom = selectedRoom == dailyFavoriteRoom
+
+    val latestCurrentAction by rememberUpdatedState(currentAction)
+    val latestSelectedRoom by rememberUpdatedState(selectedRoom)
+    val latestWeather by rememberUpdatedState(weather)
+    val latestMood by rememberUpdatedState(liveMood)
+    val latestIsLampOn by rememberUpdatedState(isLampOn)
+    val latestIsWindowNight by rememberUpdatedState(isWindowNight)
+    val latestEquippedAccessory by rememberUpdatedState(equippedAccessory)
+    val latestAffectionXp by rememberUpdatedState(affectionXp)
+    val latestVisitedRooms by rememberUpdatedState(visitedRooms)
+    val latestCollectedStickersCount by rememberUpdatedState(collectedStickers.size)
+    val latestFavoriteToy by rememberUpdatedState(favoriteToy)
+    val latestRareEvent by rememberUpdatedState(activeRareEvent)
+    val latestHideAndSeek by rememberUpdatedState(hideAndSeekState)
+    val latestRecentActions by rememberUpdatedState(recentActions)
+    val latestPendingChainSteps by rememberUpdatedState(pendingChainSteps)
+    val latestOnEarnCoins by rememberUpdatedState(onEarnCoins)
+    val latestOnAddAffection by rememberUpdatedState(onAddAffection)
+    val latestOnRecordDiscovery by rememberUpdatedState(onRecordDiscovery)
+    val latestOnUpdateSecretTrackerState by rememberUpdatedState(onUpdateSecretTrackerState)
+    val latestOnCollectSticker by rememberUpdatedState(onCollectSticker)
+    val latestOnRecordToyPlay by rememberUpdatedState(onRecordToyPlay)
+    val latestOnSelectRoom by rememberUpdatedState(onSelectRoom)
+
+    fun buildAutonomyContext(
+        roomOverride: HouseRoom? = null,
+        weatherOverride: WorldWeather? = null,
+        lampOverride: Boolean? = null,
+        nightOverride: Boolean? = null,
+        accessoryOverride: CatAccessory? = null
+    ): AutonomyContext {
+        val roomNow = roomOverride ?: latestSelectedRoom
+        return AutonomyContext(
+            room = roomNow,
+            mood = latestMood,
+            weather = weatherOverride ?: latestWeather,
+            isWindowNight = nightOverride ?: latestIsWindowNight,
+            isLampOn = lampOverride ?: latestIsLampOn,
+            hourOfDay = Calendar.getInstance().get(Calendar.HOUR_OF_DAY),
+            equippedAccessory = accessoryOverride ?: latestEquippedAccessory,
+            isDailyFavoriteRoom = roomNow == dailyFavoriteRoom,
+            hasActiveRareEvent = latestRareEvent != null,
+            bondLevel = CutieKatProgression.bondLevelFromXp(latestAffectionXp),
+            petStreak = petStreak,
+            recentActions = latestRecentActions,
+            favoriteToy = latestFavoriteToy
+        )
+    }
+
+    fun applyOptionalMoodShift(nextMood: CatMood?) {
+        if (nextMood != null && nextMood != latestMood) {
+            liveMood = nextMood
+        }
+    }
+
+    fun lookTowardNormalized(nx: Float, ny: Float) {
+        gazeTargetX = ((nx - 0.50f) * 2.2f).coerceIn(-1f, 1f)
+        gazeTargetY = ((ny - 0.62f) * 2.2f).coerceIn(-1f, 1f)
+        gazeResetTick++
+    }
+
+    fun showBusyFeedback(active: PetAction? = null) {
+        // Hide activity/status labels for all non-care actions; only show for the 5 core Care actions!
+        val careAction = (active ?: latestCurrentAction)?.takeIf { it.isCareAction } ?: return
+        busyNotice = "$displayName is ${careAction.busyLabel} right now!"
+    }
+
+    fun announceDiscovery(secret: SecretDefinition, extraSticker: CollectibleSticker? = null) {
+        val isNew = latestOnRecordDiscovery(secret)
+        extraSticker?.let { latestOnCollectSticker(it) }
+        if (isNew) {
+            localDiscoveredIds = localDiscoveredIds + secret.id
+            CatSoundEngine.playSecretDiscoveryFanfare(secret.rarity)
+            if (discoveryRevealQueue.none { it.id == secret.id }) {
+                discoveryRevealQueue = discoveryRevealQueue + secret
+            }
+            storyToast = "✨ ${secret.rarity.label} Secret: ${secret.emoji} ${secret.title}! (+${secret.rewardCoins}🐾)"
+        }
+    }
+
+    fun dispatchSecretEvent(
+        event: SecretEvent,
+        roomOverride: HouseRoom? = null,
+        lampOverride: Boolean? = null,
+        nightOverride: Boolean? = null
+    ): List<SecretDefinition> {
+        val roomNow = roomOverride ?: latestSelectedRoom
+        val ctx = SecretContext(
+            room = roomNow,
+            weather = latestWeather,
+            isLampOn = lampOverride ?: latestIsLampOn,
+            isWindowNight = nightOverride ?: latestIsWindowNight,
+            equippedAccessory = latestEquippedAccessory,
+            isDailyFavoriteRoom = roomNow == dailyFavoriteRoom,
+            petStreak = petStreak,
+            livingRoomTailPetCount = livingRoomTailPetCount,
+            affectionXp = latestAffectionXp,
+            visitedRooms = latestVisitedRooms,
+            collectedStickersCount = latestCollectedStickersCount,
+            favoriteToy = latestFavoriteToy
+        )
+        val (nextTracker, unlockedList) = SecretEngine.evaluate(
+            currentState = localTrackerState,
+            event = event,
+            ctx = ctx,
+            alreadyDiscoveredIds = localDiscoveredIds
+        )
+        if (nextTracker != localTrackerState) {
+            localTrackerState = nextTracker
+            latestOnUpdateSecretTrackerState(nextTracker)
+        }
+        unlockedList.forEach { secret ->
+            announceDiscovery(secret)
+        }
+        return unlockedList
+    }
+
+    fun triggerAction(
+        action: PetAction,
+        isAutonomous: Boolean = false,
+        bypassMoodIgnore: Boolean = false,
+        clearPendingChain: Boolean = !isAutonomous,
+        whisperOverride: String? = null,
+        movementPatternOverride: CatMovementPattern? = null,
+        tailPoseOverride: CatTailPose? = null,
+        sitStyleOverride: CatSitStyle? = null
+    ) {
+        // Strict Single Active Action Rule: block ALL player & autonomous actions while busy!
+        if (actionLock.isBusy || latestCurrentAction != null || latestHideAndSeek.phase != HideAndSeekPhase.INACTIVE) {
+            if (!isAutonomous) {
+                if (latestHideAndSeek.phase == HideAndSeekPhase.HIDING_WAIT_FOR_PLAYER) {
+                    storyToast = "🔍 Find $displayName hiding in the room first!"
+                } else {
+                    showBusyFeedback()
+                }
+            }
+            return
+        }
+        if (clearPendingChain || action.isCareAction) {
+            pendingChainSteps = emptyList()
+        }
+
+        val activeRoom = latestSelectedRoom
+        val resolvedAction = if (activeRoom == HouseRoom.OUTDOOR_CATIO && action == PetAction.CLIMB_WALL) {
+            PetAction.CATIO_TUBE
+        } else {
+            action
+        }
+        val effectiveRoom = if (resolvedAction == PetAction.CATIO_TUBE && activeRoom != HouseRoom.OUTDOOR_CATIO) {
+            if (isAutonomous) return
+            latestOnSelectRoom(HouseRoom.OUTDOOR_CATIO)
+            HouseRoom.OUTDOOR_CATIO
+        } else {
+            activeRoom
+        }
+        // Chase Raindrops (WATCH_RAIN) is strictly restricted to the Outdoor Catio!
+        if (resolvedAction == PetAction.WATCH_RAIN && effectiveRoom != HouseRoom.OUTDOOR_CATIO) {
+            return
+        }
+
+        // Real Cat Personality: occasionally ignores non-care playful commands with cheeky charm!
+        if (!isAutonomous && !bypassMoodIgnore && !resolvedAction.isCareAction &&
+            CutieKatProgression.shouldIgnoreCommand(latestMood, resolvedAction, Random.nextFloat())
+        ) {
+            storyToast = "${latestMood.emoji} $displayName flicked her tail — maybe in a moment!"
+            CatSoundEngine.playChirp()
+            return
+        }
+
+        // Atomically acquire the exclusive single-action lock before mutating state
+        val token = actionLock.tryStart(
+            actionId = resolvedAction.name,
+            busyLabel = resolvedAction.busyLabel,
+            isAutonomous = isAutonomous
+        ) ?: return
+        activeActionToken = token
+
+        if (resolvedAction.isLockedActivity) {
+            isDraggingTrain = false
+            busyNotice = null
+            showDreamBubble = false
+        }
+        if (resolvedAction != PetAction.SLEEP_NAP) {
+            showDreamBubble = false
+        }
+
+        if (!isAutonomous) {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            val favBonus = if (isTodayFavoriteRoom) 4 else 0
+            latestOnAddAffection(8 + favBonus)
+            latestOnRecordToyPlay(resolvedAction)
+            if (favoriteToy != null && resolvedAction == favoriteToy) {
+                storyToast = "💛 $displayName remembers her favorite: ${resolvedAction.emoji} ${resolvedAction.title}!"
+                latestOnAddAffection(5)
+            }
+            if (resolvedAction.isLockedActivity) {
+                latestOnEarnCoins(5)
+            }
+        }
+        if (resolvedAction == PetAction.KNOCK_WATER_CUP) {
+            waterCupPropIndex = Random.nextInt(3)
+        }
+        if (resolvedAction == PetAction.GO_HIDE_BURST || resolvedAction == PetAction.INVESTIGATE_FURNITURE) {
+            val spotCount = computeRoomHidingSpotsDp(effectiveRoom, 360f, 340f).size
+            val chosenSpot = Random.nextInt(spotCount)
+            hideSpotIndex = chosenSpot
+            hideVariantIndex = Random.nextInt(3)
+            if (resolvedAction == PetAction.GO_HIDE_BURST) {
+                dispatchSecretEvent(
+                    SecretEvent.HidingSpotEntered(spotIndex = chosenSpot, isHideAndSeek = false),
+                    roomOverride = effectiveRoom
+                )
+            }
+        }
+        if (resolvedAction == PetAction.LEAD_PLAYER) {
+            hideVariantIndex = Random.nextInt(3)
+        }
+        if (resolvedAction.isCareAction) {
+            if (whisperOverride != null) {
+                storyToast = whisperOverride
+            }
+        } else {
+            // Do not display activity/status text while the cat is busy performing non-care behaviours
+            storyToast = null
+        }
+
+        val ctxForStyle = buildAutonomyContext(roomOverride = effectiveRoom)
+        activeMovementPattern = movementPatternOverride
+            ?: CutieKatAutonomyEngine.pickMovementPattern(ctxForStyle)
+        activeTailPose = tailPoseOverride
+            ?: CutieKatAutonomyEngine.selectTailPoseForContext(ctxForStyle.mood, resolvedAction)
+        activeSitStyle = sitStyleOverride
+            ?: CutieKatAutonomyEngine.pickSitStyle(ctxForStyle.mood)
+
+        recentActions = (recentActions + resolvedAction).takeLast(8)
+        dispatchSecretEvent(SecretEvent.ActionTriggered(resolvedAction), roomOverride = effectiveRoom)
+
+        currentAction = resolvedAction
+        actionTriggerId++
+        CatSoundEngine.playForAction(resolvedAction)
+    }
+
+    fun startBehaviourSequence(sequence: BehaviourSequence, isAutonomous: Boolean = true) {
+        if (actionLock.isBusy || latestCurrentAction != null || latestHideAndSeek.phase != HideAndSeekPhase.INACTIVE) return
+        val first = sequence.steps.firstOrNull() ?: return
+        // Never queue follow-up actions while busy; run one complete atomic action at a time!
+        pendingChainSteps = emptyList()
+        triggerAction(
+            action = first.action,
+            isAutonomous = isAutonomous,
+            bypassMoodIgnore = true,
+            clearPendingChain = true,
+            whisperOverride = first.whisper,
+            movementPatternOverride = first.movementPattern,
+            tailPoseOverride = first.tailPose,
+            sitStyleOverride = first.sitStyle
+        )
+    }
+
+    fun reactToEnvironment(
+        cue: EnvironmentalCue,
+        roomOverride: HouseRoom? = null,
+        weatherOverride: WorldWeather? = null,
+        lampOverride: Boolean? = null,
+        nightOverride: Boolean? = null,
+        accessoryOverride: CatAccessory? = null
+    ) {
+        if (actionLock.isBusy || latestCurrentAction != null || latestHideAndSeek.phase != HideAndSeekPhase.INACTIVE) return
+        val ctx = buildAutonomyContext(
+            roomOverride = roomOverride,
+            weatherOverride = weatherOverride,
+            lampOverride = lampOverride,
+            nightOverride = nightOverride,
+            accessoryOverride = accessoryOverride
+        )
+        val seq = CutieKatAutonomyEngine.reactToEnvironmentChange(cue, ctx)
+        if (seq != null) {
+            startBehaviourSequence(seq, isAutonomous = true)
+        }
+    }
+
+    fun startHideAndSeek(isAutonomous: Boolean = false, customWhisper: String? = null) {
+        if (actionLock.isBusy || latestCurrentAction != null || latestHideAndSeek.phase != HideAndSeekPhase.INACTIVE) {
+            if (!isAutonomous) showBusyFeedback()
+            return
+        }
+        val token = actionLock.tryStart("HIDE_AND_SEEK", "Hiding", isAutonomous) ?: return
+        hideAndSeekToken = token
+        pendingChainSteps = emptyList()
+        val spotCount = computeRoomHidingSpotsDp(latestSelectedRoom, 360f, 340f).size
+        val chosenSpot = Random.nextInt(spotCount)
+        showDreamBubble = false
+        hideSpotIndex = chosenSpot
+        hideAndSeekState = HideAndSeekState(
+            phase = HideAndSeekPhase.ENTERING,
+            spotIndex = chosenSpot
+        )
+        dispatchSecretEvent(SecretEvent.HidingSpotEntered(spotIndex = chosenSpot, isHideAndSeek = true))
+        storyToast = customWhisper ?: "🔍 $displayName is sneaking off to hide — watch closely!"
+        CatSoundEngine.playChirp()
+    }
+
+    fun handleCatPet(isTailPet: Boolean) {
+        if (actionLock.isBusy || latestCurrentAction != null || latestHideAndSeek.phase != HideAndSeekPhase.INACTIVE) {
+            showBusyFeedback()
+            return
+        }
+
+        // Look affectionately right back at the player when petted!
+        gazeTargetX = 0f
+        gazeTargetY = -0.15f
+        gazeResetTick++
+
+        val activeRoom = latestSelectedRoom
+        petStreak++
+        if (activeRoom == HouseRoom.LIVING_ROOM && isTailPet) {
+            livingRoomTailPetCount++
+        }
+
+        val autonomyCtx = buildAutonomyContext()
+        val decision = CutieKatAutonomyEngine.decidePlayerTapReaction(
+            ctx = autonomyCtx,
+            isTailPet = isTailPet,
+            isSleeping = false,
+            livingRoomTailPetCount = livingRoomTailPetCount,
+            discoveredSecretIds = localDiscoveredIds
+        )
+
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        latestOnAddAffection(decision.affectionGain)
+        if (decision.bonusCoins > 0) {
+            latestOnEarnCoins(decision.bonusCoins)
+        }
+        heartBurstCount = decision.heartBurstCount
+        heartBurstTriggerId++
+        if (decision.sequence.steps.isEmpty() && !decision.startHideAndSeekInstead) {
+            storyToast = decision.reactionBadge
+        } else {
+            storyToast = null
+        }
+        applyOptionalMoodShift(decision.suggestedMoodShift)
+
+        decision.unlockedSticker?.let { stk -> latestOnCollectSticker(stk) }
+        val newlyUnlocked = dispatchSecretEvent(SecretEvent.Petted(isTailPet = isTailPet, isSleeping = false))
+        if (newlyUnlocked.any { it.id == SecretIds.GL_TAIL_MOONWALK }) {
+            livingRoomTailPetCount = 0
+        }
+
+        if (decision.startHideAndSeekInstead) {
+            startHideAndSeek(isAutonomous = false, customWhisper = decision.reactionBadge)
+            return
+        }
+
+        if (decision.sequence.steps.isNotEmpty()) {
+            startBehaviourSequence(decision.sequence, isAutonomous = false)
+        } else {
+            CatSoundEngine.playPurr(durationMs = 1800L)
+        }
+    }
+
+    LaunchedEffect(busyNotice) {
+        if (busyNotice != null) {
+            delay(1800L)
+            busyNotice = null
+        }
+    }
+
+    LaunchedEffect(storyToast) {
+        if (storyToast != null) {
+            delay(3200L)
+            storyToast = null
+        }
+    }
+
+    LaunchedEffect(heartBurstTriggerId) {
+        if (heartBurstTriggerId > 0) {
+            heartBurstAnim.snapTo(0f)
+            heartBurstAnim.animateTo(1f, animationSpec = tween(1100, easing = LinearEasing))
+        }
+    }
+
+    // Softly relax eye-tracking gaze back toward the player after a few seconds
+    LaunchedEffect(gazeResetTick) {
+        if (gazeResetTick > 0) {
+            delay(4_200L)
+            gazeTargetX = 0f
+            gazeTargetY = 0f
+        }
+    }
+
+    // Cancel active Hide-and-Seek cleanly if user changes rooms, check rare visitors, & react naturally!
+    LaunchedEffect(selectedRoom) {
+        if (hideAndSeekState.phase != HideAndSeekPhase.INACTIVE) {
+            hideAndSeekToken?.let { actionLock.complete(it) }
+            hideAndSeekToken = null
+            hideAndSeekState = HideAndSeekState()
+        }
+        pendingChainSteps = emptyList()
+        val roomCtx = buildAutonomyContext(roomOverride = selectedRoom)
+        activeSitStyle = CutieKatAutonomyEngine.pickSitStyle(roomCtx.mood)
+        activeTailPose = CutieKatAutonomyEngine.selectTailPoseForContext(roomCtx.mood, null)
+        if (activeRareEvent == null) {
+            val rolled = CutieKatProgression.rollRareWorldEvent(
+                isNight = isWindowNight || weather == WorldWeather.FULL_MOON,
+                weather = weather,
+                room = selectedRoom,
+                roll = Random.nextFloat()
+            )
+            if (rolled != null) {
+                activeRareEvent = rolled
+                storyToast = rolled.bannerText
+            }
+        }
+        if (hasEnteredInitialRoom) {
+            delay(450L)
+            reactToEnvironment(EnvironmentalCue.ENTERED_ROOM, roomOverride = selectedRoom)
+        } else {
+            hasEnteredInitialRoom = true
+        }
+    }
+
+    // Physical Hide-and-Seek state machine (ENTERING -> HIDING_WAIT_FOR_PLAYER -> FOUND_BURST -> INACTIVE)
+    LaunchedEffect(hideAndSeekState.phase) {
+        when (hideAndSeekState.phase) {
+            HideAndSeekPhase.ENTERING -> {
+                hideAndSeekAnim.snapTo(0f)
+                hideAndSeekAnim.animateTo(1f, animationSpec = tween(2200, easing = LinearEasing))
+                if (hideAndSeekState.phase == HideAndSeekPhase.ENTERING) {
+                    hideAndSeekState = hideAndSeekState.copy(phase = HideAndSeekPhase.HIDING_WAIT_FOR_PLAYER)
+                }
+            }
+            HideAndSeekPhase.HIDING_WAIT_FOR_PLAYER -> {
+                // Fail-safe: periodically give playful wiggle clues, and auto-burst after 24s so she never gets stuck
+                repeat(6) { tick ->
+                    delay(4_000L)
+                    if (hideAndSeekState.phase != HideAndSeekPhase.HIDING_WAIT_FOR_PLAYER) return@LaunchedEffect
+                    hideAndSeekState = hideAndSeekState.copy(cluePulseTick = tick + 1)
+                }
+                if (hideAndSeekState.phase == HideAndSeekPhase.HIDING_WAIT_FOR_PLAYER) {
+                    storyToast = "🫣 Peek-a-boo! $displayName couldn't wait and burst out!"
+                    hideAndSeekState = hideAndSeekState.copy(phase = HideAndSeekPhase.FOUND_BURST)
+                }
+            }
+            HideAndSeekPhase.FOUND_BURST -> {
+                CatSoundEngine.playMeow()
+                hideAndSeekAnim.snapTo(0f)
+                hideAndSeekAnim.animateTo(1f, animationSpec = tween(2300, easing = LinearEasing))
+                busyNotice = null
+                hideAndSeekToken?.let { actionLock.complete(it) } ?: actionLock.reset()
+                hideAndSeekToken = null
+                hideAndSeekState = HideAndSeekState()
+            }
+            HideAndSeekPhase.INACTIVE -> Unit
+        }
     }
 
     LaunchedEffect(actionTriggerId) {
         val action = currentAction ?: return@LaunchedEffect
+        val token = activeActionToken
         progress.snapTo(0f)
         progress.animateTo(
             targetValue = 1f,
@@ -185,22 +705,103 @@ fun PetModeScreen(
         while (action == PetAction.CARDBOARD_BOX && isDraggingTrain) {
             delay(150L)
         }
+        // Complete ALL state updates, rewards, secrets, and idle posture BEFORE releasing the action lock!
+        isDraggingTrain = false
+        showDreamBubble = false
+        dispatchSecretEvent(SecretEvent.ActionCompleted(action))
+
+        val idleCtx = buildAutonomyContext()
+        activeSitStyle = CutieKatAutonomyEngine.pickSitStyle(idleCtx.mood)
+        activeTailPose = if (Random.nextFloat() < 0.55f) {
+            CutieKatAutonomyEngine.selectTailPoseForContext(idleCtx.mood, null)
+        } else {
+            null
+        }
+        busyNotice = null
+        pendingChainSteps = emptyList()
+        if (token != null) actionLock.complete(token) else actionLock.reset()
+        activeActionToken = null
         currentAction = null
     }
 
-    // Autonomous cat mischief: when idle, the cat randomly performs funny antics
-    // (riding box train, knocking water cup, chasing shadow, climbing tree, biting feather, etc.)
-    LaunchedEffect(currentAction, showCustomizeDialog) {
-        if (currentAction == null && !showCustomizeDialog) {
-            delay(Random.nextLong(7_500L, 12_500L))
-            if (currentAction == null && !showCustomizeDialog) {
-                val candidate = PetAction.tapBehaviors.random()
-                triggerAction(candidate)
+    // Check visited rooms & Bond Level milestone secrets reactively
+    LaunchedEffect(visitedRooms) {
+        if (visitedRooms.size >= HouseRoom.entries.size) {
+            dispatchSecretEvent(SecretEvent.RoomsVisitedUpdated)
+        }
+    }
+    LaunchedEffect(affectionXp, discoveredSecrets.size) {
+        dispatchSecretEvent(SecretEvent.ProgressMilestoneCheck)
+    }
+
+    // 1-second ambient room timer for Sofa Nap (Couch Potato) & Window Watching (Window Watcher)
+    LaunchedEffect(selectedRoom, showCustomizeDialog, showJournalDialog) {
+        if (selectedRoom == HouseRoom.LIVING_ROOM && !showCustomizeDialog && !showJournalDialog) {
+            while (true) {
+                delay(1_000L)
+                val act = latestCurrentAction
+                val napping = act == PetAction.SLEEP_NAP || act == PetAction.LAP_NAP
+                val watching = act == null || act == PetAction.WATCH_RAIN || act == PetAction.PURR
+                dispatchSecretEvent(
+                    SecretEvent.RoomTickSecond(isNapping = napping, isWatchingWindow = watching)
+                )
             }
         }
     }
 
-    // Continuous clock for realistic idle breathing, blinking, ear twitches, and tail swishing
+    // Auto-advance discovery reveal overlay comfortably (longer celebration for higher rarities!)
+    LaunchedEffect(activeDiscoveryReveal?.id) {
+        val reveal = activeDiscoveryReveal ?: return@LaunchedEffect
+        val displayMs = when (reveal.rarity) {
+            SecretRarity.COMMON, SecretRarity.UNCOMMON -> 4_800L
+            SecretRarity.RARE, SecretRarity.EPIC -> 6_000L
+            SecretRarity.LEGENDARY -> 7_800L
+            SecretRarity.MYTHICAL -> 9_500L
+        }
+        delay(displayMs)
+        if (discoveryRevealQueue.firstOrNull()?.id == reveal.id) {
+            discoveryRevealQueue = discoveryRevealQueue.drop(1)
+        }
+    }
+
+    // Active Living Autonomous Cat Brain:
+    // Cutie Kat makes her own curious, playful, unpredictable decisions & multi-step chains even when idle!
+    LaunchedEffect(
+        currentAction,
+        pendingChainSteps.size,
+        showCustomizeDialog,
+        showJournalDialog,
+        selectedRoom,
+        hideAndSeekState.phase
+    ) {
+        if (currentAction == null && pendingChainSteps.isEmpty() &&
+            !showCustomizeDialog && !showJournalDialog &&
+            hideAndSeekState.phase == HideAndSeekPhase.INACTIVE
+        ) {
+            delay(Random.nextLong(4_200L, 7_400L))
+            if (!actionLock.isBusy && latestCurrentAction == null && latestPendingChainSteps.isEmpty() &&
+                !showCustomizeDialog && !showJournalDialog &&
+                latestHideAndSeek.phase == HideAndSeekPhase.INACTIVE
+            ) {
+                val ctx = buildAutonomyContext()
+                when (val decision = CutieKatAutonomyEngine.decideAutonomousAction(ctx)) {
+                    is AutonomyDecision.StartHideAndSeek -> {
+                        startHideAndSeek(isAutonomous = true, customWhisper = decision.whisper)
+                    }
+                    is AutonomyDecision.TriggerRareVisitor -> {
+                        activeRareEvent = decision.event
+                        startBehaviourSequence(decision.reactionSequence, isAutonomous = true)
+                    }
+                    is AutonomyDecision.RunSequence -> {
+                        applyOptionalMoodShift(decision.suggestedMoodShift)
+                        startBehaviourSequence(decision.sequence, isAutonomous = true)
+                    }
+                }
+            }
+        }
+    }
+
+    // Continuous clock for realistic idle breathing, blinking, ear twitches, clouds, sunbeams, and tail swishing
     val idleClock = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         idleClock.animateTo(
@@ -212,18 +813,16 @@ fun PetModeScreen(
         )
     }
 
+    Box(modifier = modifier.fillMaxSize()) {
     Column(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
             .background(CatCream)
             .padding(horizontal = 12.dp, vertical = 8.dp)
     ) {
-        // 1. TOP ROUND SUB-MENU BAR: Home + Care Actions (Milk, Fish, Toilet, Shower) + Style + Sound
+        // 1. CLEAN TOP WORLD & NAVIGATION BAR (Home + Journal + Rooms + Catio + Cat TV + Studio + Sound)
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
             RoundTopMenuButton(
@@ -237,50 +836,97 @@ fun PetModeScreen(
             Spacer(modifier = Modifier.width(8.dp))
 
             Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 RoundTopMenuButton(
-                    iconText = "🍼",
-                    label = "Milk",
-                    backgroundColor = if (currentAction == PetAction.FEED_MILK) CatOrange else CatSurface,
-                    borderColor = CatOrangeDark,
-                    onClick = { triggerAction(PetAction.FEED_MILK) }
+                    iconText = "📖",
+                    label = "Journal",
+                    backgroundColor = GhibliSakuraSoft,
+                    borderColor = GhibliGold,
+                    enabled = !isBusyLocked,
+                    onClick = {
+                        if (actionLock.isBusy || latestCurrentAction != null || latestHideAndSeek.phase != HideAndSeekPhase.INACTIVE) {
+                            showBusyFeedback()
+                        } else {
+                            journalInitialTab = 0
+                            showJournalDialog = true
+                        }
+                    }
                 )
                 RoundTopMenuButton(
-                    iconText = "🐟",
-                    label = "Fish",
-                    backgroundColor = if (currentAction == PetAction.FEED_FISH) CatOrange else CatSurface,
+                    iconText = selectedRoom.emoji,
+                    label = "Rooms",
+                    backgroundColor = GhibliMatchaSoft,
                     borderColor = CatOrangeDark,
-                    onClick = { triggerAction(PetAction.FEED_FISH) }
+                    enabled = !isBusyLocked,
+                    onClick = {
+                        if (actionLock.isBusy || latestCurrentAction != null || latestHideAndSeek.phase != HideAndSeekPhase.INACTIVE) {
+                            showBusyFeedback()
+                            return@RoundTopMenuButton
+                        }
+                        val unlockedRooms = HouseRoom.entries.filter {
+                            it.costCoins == 0 || unlockedIds.contains(it.id)
+                        }
+                        val currentIdx = unlockedRooms.indexOf(selectedRoom).coerceAtLeast(0)
+                        val nextRoom = unlockedRooms[(currentIdx + 1) % unlockedRooms.size]
+                        onSelectRoom(nextRoom)
+                        CatSoundEngine.playSwitchClick()
+                    }
                 )
                 RoundTopMenuButton(
-                    iconText = "🚽",
-                    label = "Toilet",
-                    backgroundColor = if (currentAction == PetAction.TOILET_BREAK) CatOrange else CatSurface,
+                    iconText = "🌿",
+                    label = "Catio",
+                    backgroundColor = if (selectedRoom == HouseRoom.OUTDOOR_CATIO) Color(0xFFAED581) else CatSurface,
                     borderColor = CatOrangeDark,
-                    onClick = { triggerAction(PetAction.TOILET_BREAK) }
-                )
-                RoundTopMenuButton(
-                    iconText = "🚿",
-                    label = "Shower",
-                    backgroundColor = if (currentAction == PetAction.SHOWER_BREAK) CatOrange else CatSurface,
-                    borderColor = CatOrangeDark,
-                    onClick = { triggerAction(PetAction.SHOWER_BREAK) }
+                    enabled = !isBusyLocked,
+                    onClick = {
+                        if (actionLock.isBusy || latestCurrentAction != null || latestHideAndSeek.phase != HideAndSeekPhase.INACTIVE) {
+                            showBusyFeedback()
+                            return@RoundTopMenuButton
+                        }
+                        val nextRoom = if (selectedRoom == HouseRoom.OUTDOOR_CATIO) {
+                            HouseRoom.LIVING_ROOM
+                        } else {
+                            HouseRoom.OUTDOOR_CATIO
+                        }
+                        onSelectRoom(nextRoom)
+                        CatSoundEngine.playSwitchClick()
+                    }
                 )
                 RoundTopMenuButton(
                     iconText = "📺",
                     label = "Cat TV",
                     backgroundColor = Color(0xFFB3E5FC),
                     borderColor = CatOrangeDark,
-                    onClick = onNavigateCatTv
+                    enabled = !isBusyLocked,
+                    onClick = {
+                        if (actionLock.isBusy || latestCurrentAction != null || latestHideAndSeek.phase != HideAndSeekPhase.INACTIVE) {
+                            showBusyFeedback()
+                        } else {
+                            val unlocked = dispatchSecretEvent(SecretEvent.CatTvVisited)
+                            if (unlocked.isEmpty()) {
+                                onNavigateCatTv()
+                            }
+                        }
+                    }
                 )
                 RoundTopMenuButton(
                     iconText = "🎨",
-                    label = "Settings",
+                    label = "Studio",
                     backgroundColor = Color(0xFFFFE082),
                     borderColor = CatOrangeDark,
-                    onClick = { showCustomizeDialog = true }
+                    enabled = !isBusyLocked,
+                    onClick = {
+                        if (actionLock.isBusy || latestCurrentAction != null || latestHideAndSeek.phase != HideAndSeekPhase.INACTIVE) {
+                            showBusyFeedback()
+                        } else {
+                            showCustomizeDialog = true
+                        }
+                    }
                 )
                 RoundTopMenuButton(
                     iconText = if (isSoundEnabled) "🔊" else "🔇",
@@ -294,36 +940,120 @@ fun PetModeScreen(
 
         Spacer(modifier = Modifier.height(6.dp))
 
-        // 2. STATUS & PAW COINS STRIP
+        // 2. WARM GHIBLI AFFECTION & BOND STRIP (No stressful energy/hunger chores!)
         Surface(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .border(1.dp, GhibliGold.copy(alpha = 0.35f), RoundedCornerShape(16.dp)),
             shape = RoundedCornerShape(16.dp),
-            color = CatSurface.copy(alpha = 0.85f)
+            color = GhibliWashi
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = Color(0xFFFFF8E1),
-                    modifier = Modifier.clickable { showCustomizeDialog = true }
+                    modifier = Modifier.clickable {
+                        if (!isBusyLocked) showCustomizeDialog = true
+                    }
                 ) {
                     Text(
                         text = "🐾 $pawCoins",
                         fontWeight = FontWeight.ExtraBold,
-                        fontSize = 13.sp,
+                        fontSize = 12.sp,
                         color = CatBrownText,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }
-                MiniStatBar("🍗 Full", fullness, Modifier.weight(1f))
-                MiniStatBar("🚽 Relief", comfort, Modifier.weight(1f))
-                MiniStatBar("🫧 Clean", hygiene, Modifier.weight(1f))
-                MiniStatBar("💛 Happy", happiness, Modifier.weight(1f))
+
+                // Bond Level & Affection Progress (tappable -> Journal)
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable {
+                            if (!isBusyLocked) {
+                                journalInitialTab = 0
+                                showJournalDialog = true
+                            }
+                        }
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "❤️ Lv.$bondLevel $bondTitle",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = CatBrownText,
+                            maxLines = 1
+                        )
+                        Text(
+                            text = "${liveMood.emoji} ${liveMood.title}",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = CatBrownText.copy(alpha = 0.78f),
+                            maxLines = 1
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(3.dp))
+                    LinearProgressIndicator(
+                        progress = { bondProgress },
+                        color = GhibliSakura,
+                        trackColor = GhibliSakuraSoft,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(3.dp))
+                    )
+                }
+
+                // Dynamic Weather Toggle Pill (Sunny Breeze -> Soft Rain -> Golden Hour -> Full Moon)
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = GhibliMatchaSoft,
+                    modifier = Modifier.clickable {
+                        val all = WorldWeather.entries
+                        val nextWeather = all[(all.indexOf(weather) + 1) % all.size]
+                        weather = nextWeather
+                        val nextNight = when (nextWeather) {
+                            WorldWeather.FULL_MOON -> true
+                            WorldWeather.SUNNY_BREEZE -> false
+                            else -> isWindowNight
+                        }
+                        isWindowNight = nextNight
+                        CatSoundEngine.playSwitchClick()
+                        storyToast = "${nextWeather.emoji} Weather: ${nextWeather.title} — ${nextWeather.ambientHint}"
+                        if (nextWeather == WorldWeather.FULL_MOON) {
+                            activeRareEvent = if (selectedRoom == HouseRoom.OUTDOOR_CATIO && Random.nextFloat() < 0.25f) {
+                                RareWorldEvent.STAR_VISITOR
+                            } else {
+                                RareWorldEvent.FULL_MOON_ZOOMIES
+                            }
+                        } else if (nextWeather == WorldWeather.GENTLE_RAIN && selectedRoom == HouseRoom.GARDEN_SUNROOM) {
+                            activeRareEvent = RareWorldEvent.RAIN_WINDOW_WATCH
+                        }
+                        val weatherCue = when (nextWeather) {
+                            WorldWeather.GENTLE_RAIN -> EnvironmentalCue.RAIN_STARTED
+                            WorldWeather.SUNNY_BREEZE -> EnvironmentalCue.SUN_RETURNED
+                            WorldWeather.FULL_MOON -> EnvironmentalCue.FULL_MOON_ROSE
+                            WorldWeather.GOLDEN_HOUR -> EnvironmentalCue.GOLDEN_HOUR_BEGAN
+                        }
+                        reactToEnvironment(weatherCue, weatherOverride = nextWeather, nightOverride = nextNight)
+                    }
+                ) {
+                    Text(
+                        text = weather.emoji,
+                        fontSize = 14.sp,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                }
             }
         }
 
@@ -337,71 +1067,196 @@ fun PetModeScreen(
                 .clip(RoundedCornerShape(26.dp))
                 .background(selectedRoom.wallColor)
                 .border(2.dp, selectedRoom.trimColor, RoundedCornerShape(26.dp))
-                .pointerInput(selectedRoom) {
+                .pointerInput(Unit) {
                     detectTapGestures { tapOffset ->
-                        val nx = tapOffset.x / size.width.coerceAtLeast(1).toFloat()
-                        val ny = tapOffset.y / size.height.coerceAtLeast(1).toFloat()
+                        val wPx = size.width.coerceAtLeast(1).toFloat()
+                        val hPx = size.height.coerceAtLeast(1).toFloat()
+                        val nx = tapOffset.x / wPx
+                        val ny = tapOffset.y / hPx
+                        lookTowardNormalized(nx, ny)
+                        val activeRoom = latestSelectedRoom
+                        val catio = computeCatioLayoutDp(wPx / density, hPx / density)
+                        val tubeTopNorm = (catio.tubeTopYDp.dp.toPx() / hPx).coerceIn(0.02f, 0.45f)
+                        val tubeBottomNorm = (catio.tubeBottomYDp.dp.toPx() / hPx).coerceIn(tubeTopNorm + 0.05f, 0.65f)
+                        val tubeLeftNorm = (catio.tubeLeftXDp.dp.toPx() / wPx).coerceIn(0.05f, 0.45f)
+                        val tubeRightNorm = (catio.tubeRightXDp.dp.toPx() / wPx).coerceIn(0.55f, 0.95f)
 
-                        // 1. Clicking on the Lamp / Chandelier toggles the room light on/off (strictly bounded to each room's lamp!)
-                        val hitLamp = when (selectedRoom) {
-                            // Living Room: Tall Standing Floor Lamp on the right (x = 0.88w, y = 0.36h..0.70h)
+                        // 1. Clicking on the Lamp / Chandelier / Catio Solar Lantern toggles the light on/off!
+                        val hitLamp = when (activeRoom) {
                             HouseRoom.LIVING_ROOM -> nx in 0.82f..0.94f && ny in 0.34f..0.70f
-                            // Sunny Bedroom: Bedside Table Lamp on the Nightstand (x = 0.485w, y = 0.44h..0.56h)
                             HouseRoom.SUNNY_BEDROOM -> nx in 0.43f..0.54f && ny in 0.42f..0.57f
-                            // Garden Sunroom: Wrought-Iron Garden Lantern Lamp on the left-center (x = 0.35w, y = 0.35h..0.70h)
                             HouseRoom.GARDEN_SUNROOM -> nx in 0.30f..0.40f && ny in 0.34f..0.70f
-                            // Royal Castle: Hanging Crystal Chandelier at top center (x = 0.52w, y = 0.02h..0.20h)
                             HouseRoom.ROYAL_CASTLE -> nx in 0.42f..0.62f && ny in 0.01f..0.20f
+                            HouseRoom.OUTDOOR_CATIO -> nx in 0.43f..0.57f && ny in 0.01f..tubeTopNorm.coerceAtMost(0.16f)
                         }
-                        // 2. Clicking on the Window toggles Sunny Day <-> Starry Night!
-                        val hitWindow = when (selectedRoom) {
+                        // 2. Clicking on the Window / Outdoor Sun toggles Sunny Day <-> Starry Night!
+                        val hitWindow = when (activeRoom) {
                             HouseRoom.LIVING_ROOM -> nx in 0.60f..0.90f && ny in 0.06f..0.32f
                             HouseRoom.SUNNY_BEDROOM -> nx in 0.34f..0.56f && ny in 0.06f..0.34f
-                            HouseRoom.GARDEN_SUNROOM -> nx in 0.42f..0.82f && ny in 0.04f..0.32f
+                            HouseRoom.GARDEN_SUNROOM -> nx in 0.30f..0.94f && ny in 0.04f..0.42f
                             HouseRoom.ROYAL_CASTLE -> nx in 0.66f..0.84f && ny in 0.07f..0.34f
+                            HouseRoom.OUTDOOR_CATIO -> nx in 0.58f..0.76f && ny in 0.01f..tubeTopNorm.coerceAtMost(0.18f)
                         }
-                        // 3. Clicking on the Cat Tree (left side) triggers climbing or scratching!
-                        val hitCatTree = nx in 0.05f..0.28f && ny in 0.22f..0.86f
-                        // 4. Clicking on the Woolen Yarn Ball on the floor triggers Wool Ball play!
+                        // 3. In Outdoor Catio, clicking the Overhead Pipe or Right Winter Tree Tower runs CATIO_TUBE!
+                        val hitCatioTubeOrRightTower = activeRoom == HouseRoom.OUTDOOR_CATIO &&
+                            ((nx in tubeLeftNorm..tubeRightNorm && ny in tubeTopNorm..tubeBottomNorm) ||
+                                (nx in 0.70f..0.95f && ny in (tubeTopNorm - 0.05f).coerceAtLeast(0.05f)..0.86f))
+                        // 4. Clicking on the Left Winter Tree / Cat Tree triggers climbing or scratching!
+                        val hitCatTree = nx in 0.04f..0.30f && ny in 0.14f..0.88f
+                        // 5. Clicking on the Woolen Yarn Ball on the floor triggers Wool Ball play!
                         val hitWoolBall = nx in 0.72f..0.90f && ny in 0.74f..0.95f
-                        // 5. Clicking on background furniture/bookshelf/plant toggles interactive decor!
-                        val hitDecor = nx in 0.42f..0.80f && ny in 0.44f..0.70f
+                        // 6. Clicking on interactive room decor (bookshelf, bed, monstera plant, throne, catio shelter/planter)!
+                        val hitDecor = when (activeRoom) {
+                            HouseRoom.LIVING_ROOM -> nx in 0.29f..0.46f && ny in 0.42f..0.72f
+                            HouseRoom.SUNNY_BEDROOM -> nx in 0.56f..0.96f && ny in 0.40f..0.74f
+                            HouseRoom.GARDEN_SUNROOM -> nx in 0.66f..0.98f && ny in 0.36f..0.76f
+                            HouseRoom.ROYAL_CASTLE -> nx in 0.40f..0.76f && ny in 0.40f..0.74f
+                            HouseRoom.OUTDOOR_CATIO -> nx in 0.32f..0.68f && ny in 0.48f..0.86f
+                        }
+
+                        val activeAction = latestCurrentAction
+                        val hsState = latestHideAndSeek
+                        val catBusy = actionLock.isBusy || activeAction != null || hsState.phase != HideAndSeekPhase.INACTIVE
+                        val rareNow = latestRareEvent
+                        val tapDpX = tapOffset.x / density
+                        val tapDpY = tapOffset.y / density
+
+                        // A. Interactive Hide-and-Seek search tap!
+                        if (hsState.phase == HideAndSeekPhase.HIDING_WAIT_FOR_PLAYER) {
+                            val spots = computeRoomHidingSpotsDp(activeRoom, wPx / density, hPx / density)
+                            val tappedIndex = spots.indexOfFirst { spot ->
+                                tapDpX in (spot.objectLeftDp - 14f)..(spot.objectLeftDp + spot.objectWidthDp + 14f) &&
+                                    tapDpY in (spot.objectTopDp - 18f)..(spot.objectBottomDp + 18f)
+                            }
+                            if (tappedIndex >= 0) {
+                                if (tappedIndex == hsState.spotIndex) {
+                                    // FOUND Cutie Kat! Burst out right from that hiding spot!
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    latestOnEarnCoins(15)
+                                    latestOnAddAffection(22)
+                                    dispatchSecretEvent(SecretEvent.HideAndSeekFound(spotIndex = tappedIndex))
+                                    storyToast = "🎉 Found $displayName behind the ${spots[tappedIndex].spotTitle}! +15🐾"
+                                    hideAndSeekState = hsState.copy(
+                                        phase = HideAndSeekPhase.FOUND_BURST,
+                                        wrongGuessHint = null
+                                    )
+                                } else {
+                                    CatSoundEngine.playSwitchClick()
+                                    storyToast = "🫣 Not behind the ${spots[tappedIndex].spotTitle} — watch for a wiggle!"
+                                    hideAndSeekState = hsState.copy(
+                                        wrongGuessHint = spots[tappedIndex].spotTitle
+                                    )
+                                }
+                                return@detectTapGestures
+                            }
+                        }
+
+                        // B. Tap to catch Rare Visitors (only when cat is available so actions never overlap!)
+                        if (!catBusy && rareNow != null) {
+                            val (rx, ry) = computeRareEventNormalizedPosition(rareNow, idleClock.value)
+                            val distSq = (nx - rx) * (nx - rx) + (ny - ry) * (ny - ry)
+                            if (distSq < 0.030f) {
+                                activeRareEvent = null
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                latestOnEarnCoins(rareNow.rewardCoins)
+                                latestOnAddAffection(rareNow.rewardAffection)
+                                latestOnCollectSticker(rareNow.sticker)
+                                dispatchSecretEvent(SecretEvent.RareEventCaught(rareNow))
+                                storyToast = "${rareNow.emoji} Caught ${rareNow.title}! +${rareNow.rewardCoins}🐾"
+                                when (rareNow) {
+                                    RareWorldEvent.FULL_MOON_ZOOMIES -> triggerAction(PetAction.RAINBOW_ZOOMIES, bypassMoodIgnore = true)
+                                    RareWorldEvent.RAIN_WINDOW_WATCH -> triggerAction(
+                                        if (activeRoom == HouseRoom.OUTDOOR_CATIO) PetAction.WATCH_RAIN else PetAction.WINDOW_GAZE,
+                                        bypassMoodIgnore = true
+                                    )
+                                    RareWorldEvent.STAR_VISITOR -> triggerAction(PetAction.GALAXY_PURR, bypassMoodIgnore = true)
+                                    else -> CatSoundEngine.playUnlockChime()
+                                }
+                                return@detectTapGestures
+                            }
+                        }
 
                         when {
-                            hitLamp -> {
-                                isLampOn = !isLampOn
+                            !catBusy && hitLamp -> {
+                                val nextLamp = !isLampOn
+                                isLampOn = nextLamp
                                 CatSoundEngine.playSwitchClick()
-                                onEarnCoins(2)
+                                latestOnEarnCoins(2)
+                                dispatchSecretEvent(SecretEvent.LampToggled(nextLamp), lampOverride = nextLamp)
+                                reactToEnvironment(
+                                    if (nextLamp) EnvironmentalCue.LAMP_ON else EnvironmentalCue.LAMP_OFF,
+                                    lampOverride = nextLamp
+                                )
                             }
-                            hitWindow -> {
-                                isWindowNight = !isWindowNight
+                            !catBusy && hitWindow -> {
+                                val nextNight = !isWindowNight
+                                isWindowNight = nextNight
+                                val nextWeather = if (nextNight && weather != WorldWeather.FULL_MOON && weather != WorldWeather.GENTLE_RAIN) {
+                                    WorldWeather.FULL_MOON
+                                } else if (!nextNight && weather == WorldWeather.FULL_MOON) {
+                                    WorldWeather.SUNNY_BREEZE
+                                } else {
+                                    weather
+                                }
+                                weather = nextWeather
                                 CatSoundEngine.playSwitchClick()
-                                onEarnCoins(2)
+                                latestOnEarnCoins(2)
+                                dispatchSecretEvent(SecretEvent.WindowToggled(nextNight), nightOverride = nextNight)
+                                reactToEnvironment(
+                                    if (nextNight) EnvironmentalCue.NIGHT_FELL else EnvironmentalCue.MORNING_BROKE,
+                                    weatherOverride = nextWeather,
+                                    nightOverride = nextNight
+                                )
                             }
-                            hitWoolBall -> triggerAction(PetAction.CATCH_BALL)
+                            hitWoolBall -> {
+                                if (catBusy) showBusyFeedback() else triggerAction(PetAction.CATCH_BALL)
+                            }
+                            hitCatioTubeOrRightTower -> {
+                                if (catBusy) showBusyFeedback() else triggerAction(PetAction.CATIO_TUBE)
+                            }
                             hitCatTree -> {
-                                val treeAction = if (ny < 0.50f) PetAction.CLIMB_WALL else PetAction.SCRATCH_WALL
-                                triggerAction(treeAction)
+                                if (catBusy) {
+                                    showBusyFeedback()
+                                } else {
+                                    val treeAction = if (activeRoom == HouseRoom.OUTDOOR_CATIO) {
+                                        if (ny < 0.58f) PetAction.CATIO_TUBE else PetAction.SCRATCH_WALL
+                                    } else {
+                                        if (ny < 0.50f) PetAction.CLIMB_WALL else PetAction.SCRATCH_WALL
+                                    }
+                                    triggerAction(treeAction)
+                                }
                             }
-                            hitDecor -> {
+                            !catBusy && hitDecor -> {
                                 isDecorActive = !isDecorActive
                                 CatSoundEngine.playSwitchClick()
-                                onEarnCoins(2)
+                                latestOnEarnCoins(2)
+                                latestOnAddAffection(5)
+                                dispatchSecretEvent(SecretEvent.DecorTapped)
+                                if (activeRoom == HouseRoom.ROYAL_CASTLE) {
+                                    triggerAction(PetAction.ROYAL_STRETCH, bypassMoodIgnore = true)
+                                } else {
+                                    triggerAction(PetAction.INVESTIGATE_FURNITURE, isAutonomous = true)
+                                }
                             }
+                            catBusy -> showBusyFeedback()
                         }
                     }
                 }
                 .pointerInput(Unit) {
                     detectHorizontalDragGestures(
                         onDragStart = {
-                            isDraggingTrain = true
-                            if (currentAction != PetAction.CARDBOARD_BOX) {
-                                triggerAction(PetAction.CARDBOARD_BOX)
+                            if (actionLock.isBusy || latestCurrentAction != null || latestHideAndSeek.phase != HideAndSeekPhase.INACTIVE) {
+                                showBusyFeedback()
+                                return@detectHorizontalDragGestures
                             }
+                            isDraggingTrain = true
+                            triggerAction(PetAction.CARDBOARD_BOX, bypassMoodIgnore = true)
                         },
                         onDragEnd = { isDraggingTrain = false },
                         onDragCancel = { isDraggingTrain = false },
                         onHorizontalDrag = { change, dragAmount ->
+                            if (latestCurrentAction != PetAction.CARDBOARD_BOX || !isDraggingTrain) return@detectHorizontalDragGestures
+                            if (latestHideAndSeek.phase != HideAndSeekPhase.INACTIVE) return@detectHorizontalDragGestures
                             change.consume()
                             if (abs(dragAmount) > 0.5f) {
                                 boxTrainDirection = if (dragAmount >= 0f) 1f else -1f
@@ -416,6 +1271,8 @@ fun PetModeScreen(
             val stageWidthDp = maxWidth
             val stageHeightDp = maxHeight
             val p = progress.value
+            val hsPhase = hideAndSeekState.phase
+            val hsProg = hideAndSeekAnim.value
 
             // Camera scrolls 100% to the LEFT when the cat takes a shower in the bathtub so the Bathroom fills the screen!
             val cameraPanFraction = if (currentAction == PetAction.SHOWER_BREAK) {
@@ -428,34 +1285,109 @@ fun PetModeScreen(
                 0f
             }
 
-            val catPose = remember(
+            val activeSpotIndex = if (hsPhase != HideAndSeekPhase.INACTIVE) hideAndSeekState.spotIndex else hideSpotIndex
+            val isBehindHidingObject = if (hsPhase != HideAndSeekPhase.INACTIVE) {
+                isCatBehindHideAndSeekSpot(hsPhase, hsProg)
+            } else {
+                isCatBehindRoomHidingObject(currentAction, p)
+            }
+            val hidingShakeDp = when {
+                hsPhase == HideAndSeekPhase.HIDING_WAIT_FOR_PLAYER -> {
+                    val pulseWindow = (idleClock.value % 4.0f)
+                    if (pulseWindow < 0.65f) sin(pulseWindow * PI.toFloat() * 12f) * 3.0f else 0f
+                }
+                hsPhase == HideAndSeekPhase.FOUND_BURST -> {
+                    computeHidingObjectShakeDp(PetAction.GO_HIDE_BURST, 0.64f + hsProg * 0.36f)
+                }
+                else -> computeHidingObjectShakeDp(currentAction, p)
+            }
+            val hidingDisturbance = when (hsPhase) {
+                HideAndSeekPhase.HIDING_WAIT_FOR_PLAYER -> 1f
+                HideAndSeekPhase.ENTERING -> if (hsProg > 0.75f) ((hsProg - 0.75f) / 0.25f).coerceIn(0f, 1f) else 0f
+                HideAndSeekPhase.FOUND_BURST -> (1f - hsProg * 2f).coerceIn(0f, 1f)
+                HideAndSeekPhase.INACTIVE -> computeHidingObjectDisturbance(currentAction, p)
+            }
+
+            val effectiveGaze = remember(activeRareEvent, idleClock.value, gazeTargetX, gazeTargetY) {
+                val rare = activeRareEvent
+                if (rare != null) {
+                    val (rx, ry) = computeRareEventNormalizedPosition(rare, idleClock.value)
+                    ((rx - 0.5f) * 2.1f).coerceIn(-1f, 1f) to ((ry - 0.62f) * 2.1f).coerceIn(-1f, 1f)
+                } else {
+                    gazeTargetX to gazeTargetY
+                }
+            }
+
+            val rawCatPose = remember(
                 currentAction,
                 p,
+                hsPhase,
+                hsProg,
                 idleClock.value,
                 stageWidthDp,
                 stageHeightDp,
                 boxTrainXFraction,
                 boxTrainDirection,
-                waterCupPropIndex
+                waterCupPropIndex,
+                selectedRoom,
+                hideVariantIndex,
+                activeSpotIndex,
+                effectiveGaze,
+                activeTailPose,
+                activeSitStyle,
+                activeMovementPattern
             ) {
-                computeRealisticCatPose(
-                    action = currentAction,
-                    progress = p,
-                    idleTimeSec = idleClock.value,
-                    stageWidthDp = stageWidthDp.value,
-                    stageHeightDp = stageHeightDp.value,
-                    boxTrainXFraction = boxTrainXFraction,
-                    boxTrainDirection = boxTrainDirection,
-                    waterCupPropIndex = waterCupPropIndex
-                )
+                if (hsPhase != HideAndSeekPhase.INACTIVE) {
+                    computeHideAndSeekCatPose(
+                        phase = hsPhase,
+                        phaseProgress = hsProg,
+                        idleTimeSec = idleClock.value,
+                        room = selectedRoom,
+                        spotIndex = activeSpotIndex,
+                        stageWidthDp = stageWidthDp.value,
+                        stageHeightDp = stageHeightDp.value
+                    )
+                } else {
+                    computeRealisticCatPose(
+                        action = currentAction,
+                        progress = p,
+                        idleTimeSec = idleClock.value,
+                        stageWidthDp = stageWidthDp.value,
+                        stageHeightDp = stageHeightDp.value,
+                        boxTrainXFraction = boxTrainXFraction,
+                        boxTrainDirection = boxTrainDirection,
+                        waterCupPropIndex = waterCupPropIndex,
+                        selectedRoom = selectedRoom,
+                        hideVariantIndex = hideVariantIndex,
+                        hideSpotIndex = activeSpotIndex,
+                        gazeTargetX = effectiveGaze.first,
+                        gazeTargetY = effectiveGaze.second,
+                        preferredTailPose = activeTailPose,
+                        preferredSitStyle = activeSitStyle,
+                        movementPattern = activeMovementPattern
+                    )
+                }
             }
+            // Capture the previous rendered pose on the exact frame a state key changes so transitions NEVER snap!
+            if (poseBlendHolder.lastKey != null && poseBlendHolder.lastKey != poseBlendKey) {
+                poseBlendHolder.fromPose = poseBlendHolder.lastPose
+                poseBlendHolder.lastKey = poseBlendKey
+            } else if (poseBlendHolder.lastKey == null) {
+                poseBlendHolder.lastKey = poseBlendKey
+            }
+            val effectiveBlendT = if (activeBlendKey != poseBlendKey) 0f else poseBlendAnim.value
+            val catPose = poseBlendHolder.fromPose?.let { from ->
+                if (effectiveBlendT < 0.999f) lerpCatPose(from, rawCatPose, effectiveBlendT) else rawCatPose
+            } ?: rawCatPose
+            poseBlendHolder.lastPose = catPose
 
-            // House Interior Background + Full Bathroom Transition + Cat Tree + Woolen Yarn Ball + Background Action Props
+            // House Interior Background + Ghibli Atmosphere + Bathroom Transition + Cat Tree + Yarn Ball + Background Action Props
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val w = size.width
                 val h = size.height
                 val floorTop = h * 0.70f
                 val cameraScrollRightPx = w * cameraPanFraction
+                val hidingShakePx = hidingShakeDp.dp.toPx()
 
                 // 1. HOUSE ROOM (Slides completely to the right when panning left to the Bathroom)
                 if (cameraPanFraction < 1f) {
@@ -469,23 +1401,57 @@ fun PetModeScreen(
                             floorTop = floorTop,
                             isLampOn = isLampOn,
                             isWindowNight = isWindowNight,
-                            isDecorActive = isDecorActive
+                            isDecorActive = isDecorActive,
+                            idleTimeSec = idleClock.value,
+                            weather = weather,
+                            bedColor = bedColor,
+                            occludingSpotIndex = if (isBehindHidingObject) activeSpotIndex else -1,
+                            hidingShakePx = if (!isBehindHidingObject) hidingShakePx else 0f,
+                            hidingDisturbance = hidingDisturbance
                         )
 
-                        val pomSwing = if (currentAction == PetAction.CLIMB_WALL || currentAction == PetAction.SCRATCH_WALL) {
-                            sin(p * PI.toFloat() * 10f) * 24f
-                        } else {
-                            sin(idleClock.value * 2f) * 5f
-                        }
-                        drawMultiTierCatTree(
+                        // Studio Ghibli sunlit shafts, dust motes, sakura petals, Catio birds & puddles, Palace trophies
+                        drawGhibliAtmosphereLayer(
+                            room = selectedRoom,
+                            weather = weather,
+                            isWindowNight = isWindowNight,
                             w = w,
                             h = h,
                             floorTop = floorTop,
-                            propColor = propColor,
-                            pomSwing = pomSwing,
-                            showScratchMarks = currentAction == PetAction.SCRATCH_WALL,
-                            scratchProgress = p
+                            idleTimeSec = idleClock.value,
+                            collectedStickersCount = collectedStickers.size
                         )
+
+                        val pomSwing = if (
+                            currentAction == PetAction.CLIMB_WALL ||
+                            currentAction == PetAction.SCRATCH_WALL ||
+                            currentAction == PetAction.CATIO_TUBE
+                        ) {
+                            sin(p * PI.toFloat() * 10f) * 12.dp.toPx()
+                        } else {
+                            sin(idleClock.value * 2f) * 3.dp.toPx()
+                        }
+                        if (selectedRoom == HouseRoom.OUTDOOR_CATIO) {
+                            drawOutdoorCatioTowersAndTube(
+                                w = w,
+                                h = h,
+                                floorTop = floorTop,
+                                propColor = propColor,
+                                pomSwing = pomSwing,
+                                showScratchMarks = currentAction == PetAction.SCRATCH_WALL,
+                                scratchProgress = p
+                            )
+                        } else {
+                            drawMultiTierCatTree(
+                                w = w,
+                                h = h,
+                                floorTop = floorTop,
+                                propColor = propColor,
+                                pomSwing = pomSwing,
+                                showScratchMarks = currentAction == PetAction.SCRATCH_WALL,
+                                scratchProgress = p
+                            )
+                        }
 
                         val woolBallX: Float
                         val woolBallY: Float
@@ -493,13 +1459,13 @@ fun PetModeScreen(
                         if (currentAction == PetAction.CATCH_BALL) {
                             val pounceDone = p >= 0.32f
                             woolBallX = if (!pounceDone) {
-                                w * (0.85f - (p / 0.32f) * 0.21f)
+                                w * (0.80f - (p / 0.32f) * 0.16f)
                             } else {
-                                w * 0.64f + sin((p - 0.32f) * PI.toFloat() * 10f) * 18f
+                                w * 0.64f + sin((p - 0.32f) * PI.toFloat() * 10f) * 10.dp.toPx()
                             }
                             woolBallY = if (!pounceDone) {
                                 val t = p / 0.32f
-                                h * 0.85f - abs(sin(t * PI.toFloat() * 2f)) * 45f
+                                h * 0.85f - abs(sin(t * PI.toFloat() * 2f)) * 22.dp.toPx()
                             } else {
                                 h * 0.86f
                             }
@@ -511,7 +1477,7 @@ fun PetModeScreen(
                         }
                         drawWoolenYarnBall(
                             center = Offset(woolBallX, woolBallY),
-                            radius = 29f,
+                            radius = 18.dp.toPx(),
                             woolColor = propColor,
                             rotationDeg = woolBallRotation
                         )
@@ -555,12 +1521,24 @@ fun PetModeScreen(
                 )
             }
 
-            // THE ARTICULATED REALISTIC CAT (30% smaller at 150.dp and standing firmly on the floor)
-            val interactionSource = remember { MutableInteractionSource() }
+            // THE ARTICULATED REALISTIC CAT (150.dp full size, tail-aware petting & equipped Ghibli accessory!)
+            // During Hide-and-Seek, let taps pass through to the stage hiding-spot detector so tapping the hiding object always finds Cutie Kat!
+            val catPetTapModifier = if (hsPhase == HideAndSeekPhase.INACTIVE) {
+                Modifier.pointerInput(Unit) {
+                    detectTapGestures { localTap ->
+                        val isTailZone = localTap.x > size.width * 0.60f
+                        handleCatPet(isTailPet = isTailZone)
+                    }
+                }
+            } else {
+                Modifier
+            }
             RealisticCatView(
                 primaryColor = primaryColor,
                 secondaryColor = secondaryColor,
                 eyeColor = eyeColor,
+                rightEyeColor = rightEyeColor,
+                accessory = equippedAccessory,
                 pose = catPose,
                 modifier = Modifier
                     .size(150.dp)
@@ -571,108 +1549,319 @@ fun PetModeScreen(
                             y = catPose.offsetYDp.dp.roundToPx()
                         )
                     }
-                    .clickable(
-                        interactionSource = interactionSource,
-                        indication = null,
-                        role = Role.Button,
-                        onClick = { triggerRandomTapBehavior() }
-                    )
+                    .then(catPetTapModifier)
             )
 
-            // E. FOREGROUND LAYER OF ALIGNED PROPS (Milk Bowl, Fish Bowl, Toilet Rim, Bathtub Rim & Realistic Shower Water,
-            // Cardboard Box Train + Rope + Hand, and Knocked Water Cup & Fast-Drying Puddle!)
+            // E. FOREGROUND LAYER OF PERSISTENT OCCLUDING ROOM OBJECTS + RARE EVENTS + SPECIAL EFFECTS + PROPS
             Canvas(modifier = Modifier.fillMaxSize()) {
+                val floorTop = size.height * 0.70f
+                if (isBehindHidingObject && cameraPanFraction < 1f) {
+                    withTransform({
+                        translate(left = size.width * cameraPanFraction, top = 0f)
+                    }) {
+                        drawRoomHidingObjectForeground(
+                            room = selectedRoom,
+                            spotIndex = activeSpotIndex,
+                            w = size.width,
+                            h = size.height,
+                            floorTop = floorTop,
+                            isLampOn = isLampOn,
+                            isDecorActive = isDecorActive,
+                            idleTimeSec = idleClock.value,
+                            shakePx = hidingShakeDp.dp.toPx(),
+                            disturbance = hidingDisturbance,
+                            applyNightTint = !isLampOn,
+                            bedColor = bedColor
+                        )
+                    }
+                }
+                if (selectedRoom == HouseRoom.OUTDOOR_CATIO && cameraPanFraction < 1f) {
+                    withTransform({
+                        translate(left = size.width * cameraPanFraction, top = 0f)
+                    }) {
+                        drawOutdoorCatioTubeForegroundOverlay(
+                            w = size.width,
+                            h = size.height
+                        )
+                    }
+                }
                 drawActivePropForegroundLayer(
                     action = currentAction,
                     progress = p,
                     w = size.width,
                     h = size.height,
-                    floorTop = size.height * 0.70f,
+                    floorTop = floorTop,
                     propColor = propColor,
+                    selectedRoom = selectedRoom,
                     cameraPanFraction = cameraPanFraction,
                     boxTrainXFraction = boxTrainXFraction,
                     boxTrainDirection = boxTrainDirection,
                     waterCupPropIndex = waterCupPropIndex
                 )
+                drawSpecialReactionAndAffectionEffects(
+                    action = currentAction,
+                    progress = p,
+                    w = size.width,
+                    h = size.height,
+                    catOffsetXDp = catPose.offsetXDp,
+                    catOffsetYDp = catPose.offsetYDp,
+                    showDreamBubble = showDreamBubble && currentAction == PetAction.SLEEP_NAP,
+                    heartBurstProgress = heartBurstAnim.value,
+                    heartBurstCount = heartBurstCount,
+                    idleTimeSec = idleClock.value
+                )
+                if (cameraPanFraction < 0.2f) {
+                    drawRareWorldEventOverlay(
+                        event = activeRareEvent,
+                        w = size.width,
+                        h = size.height,
+                        idleTimeSec = idleClock.value
+                    )
+                }
+            }
+
+            // Room identity & purpose pill in top-left corner (shows daily favorite bonus!)
+            if (cameraPanFraction < 0.3f) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = GhibliWashi.copy(alpha = 0.86f),
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(10.dp)
+                ) {
+                    Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
+                        Text(
+                            text = "${selectedRoom.emoji} ${selectedRoom.title}" +
+                                if (isTodayFavoriteRoom) " ⭐" else "",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = CatBrownText
+                        )
+                        Text(
+                            text = roomIdentity.purposeBadge,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = CatBrownText.copy(alpha = 0.72f)
+                        )
+                    }
+                }
+            }
+
+            // Hide-and-Seek Prompt Banner OR Discovery/Reaction Story Toast at Bottom-Center of Stage
+            val bottomBannerText = when {
+                hsPhase == HideAndSeekPhase.HIDING_WAIT_FOR_PLAYER ->
+                    "🔍 $displayName is hiding! Tap a hiding spot to find her!"
+                storyToast != null -> storyToast
+                else -> null
+            }
+            if (bottomBannerText != null && !isBusyLocked) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = GhibliWashi.copy(alpha = 0.94f),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                        .border(1.5.dp, GhibliGold, RoundedCornerShape(16.dp))
+                ) {
+                    Text(
+                        text = bottomBannerText,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = CatBrownText,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                    )
+                }
+            }
+
+            // Display activity/status pill ONLY for the 5 core Care actions (Cat Nap, Fish, Milk, Toilet, Shower);
+            // hide all non-care activity labels cleanly with zero empty placeholders or gaps!
+            val activeCareForPill = currentAction?.takeIf { it.isCareAction }
+            if (activeCareForPill != null) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = Color(0xFFFFF8E1).copy(alpha = 0.94f),
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(10.dp)
+                        .border(1.5.dp, CatOrangeDark, RoundedCornerShape(16.dp))
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = busyNotice ?: "${activeCareForPill.emoji} $displayName is ${activeCareForPill.busyLabel}...",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = CatBrownText
+                        )
+                        Spacer(modifier = Modifier.height(3.dp))
+                        LinearProgressIndicator(
+                            progress = { p.coerceIn(0f, 1f) },
+                            color = CatOrange,
+                            trackColor = Color(0xFFFFE0B2),
+                            modifier = Modifier
+                                .width(120.dp)
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                        )
+                    }
+                }
             }
         }
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        // 5. KID-FRIENDLY TOY & TRICK PLAY BAR
-        Row(
+        // 5. SIMPLIFIED LIVING-PET CARE DOCK (Milk, Fish, Toilet, Shower & Cat Nap)
+        // Players interact naturally by petting Cutie Kat, tapping room objects, & using Care rituals
+        // while Cutie Kat lives, explores, hides, and surprises autonomously!
+        Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                .border(1.5.dp, GhibliGold.copy(alpha = 0.45f), RoundedCornerShape(22.dp)),
+            shape = RoundedCornerShape(22.dp),
+            color = GhibliWashi
         ) {
-            val playButtons = listOf(
-                PetAction.CARDBOARD_BOX,
-                PetAction.KNOCK_WATER_CUP,
-                PetAction.CATCH_BALL,
-                PetAction.CLIMB_WALL,
-                PetAction.SCRATCH_WALL,
-                PetAction.BELLY_RUB,
-                PetAction.KNEADING,
-                PetAction.CHASE_LASER,
-                PetAction.FEATHER_WAND,
-                PetAction.CHASE_SHADOW,
-                PetAction.ROLL,
-                PetAction.JUMPING_AROUND,
-                PetAction.ULTRA_ZOOMIES,
-                PetAction.PURR,
-                PetAction.MEOW,
-                PetAction.RUB_WHISKERS,
-                PetAction.SLEEP_NAP
-            )
-            playButtons.forEach { action ->
-                val isSelected = currentAction == action
-                Surface(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(18.dp))
-                        .border(
-                            width = 1.5.dp,
-                            color = if (isSelected) CatOrangeDark else Color(0xFFFFCC99),
-                            shape = RoundedCornerShape(18.dp)
-                        )
-                        .clickable { triggerAction(action) },
-                    shape = RoundedCornerShape(18.dp),
-                    color = if (isSelected) CatOrange else CatSurface
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                PetAction.careActions.forEach { careAction ->
+                    val isSelected = currentAction == careAction
+                    val enabled = !isBusyLocked
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .alpha(if (enabled || isSelected) 1f else 0.45f)
+                            .clip(RoundedCornerShape(16.dp))
+                            .border(
+                                width = 1.5.dp,
+                                color = if (isSelected) CatOrangeDark else Color(0xFFE6C8A5),
+                                shape = RoundedCornerShape(16.dp)
+                            )
+                            .clickable(enabled = enabled) {
+                                triggerAction(careAction, bypassMoodIgnore = true)
+                            },
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (isSelected) CatOrange else CatSurface
                     ) {
-                        Text(
-                            text = action.title,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (isSelected) Color.White else CatBrownText
-                        )
+                        Column(
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 7.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = careAction.emoji,
+                                fontSize = 18.sp
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = careAction.title,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = if (isSelected) Color.White else CatBrownText,
+                                maxLines = 1
+                            )
+                        }
                     }
                 }
             }
         }
     }
 
+    // Celebratory rarity-scaled Secret Discovery Presentation Overlay!
+    SecretDiscoveryRevealOverlay(
+        secret = activeDiscoveryReveal,
+        discoveryTimeLabel = activeDiscoveryReveal?.let { discoveredSecretRecords[it.id]?.formattedDateTime },
+        queuedRemainingCount = (discoveryRevealQueue.size - 1).coerceAtLeast(0),
+        onViewInJournal = {
+            discoveryRevealQueue = discoveryRevealQueue.drop(1)
+            journalInitialTab = 2
+            showJournalDialog = true
+        },
+        onDismiss = {
+            discoveryRevealQueue = discoveryRevealQueue.drop(1)
+        }
+    )
+    }
+
     if (showCustomizeDialog) {
         CatCustomizationDialog(
+            catName = catName,
             primaryColor = primaryColor,
             secondaryColor = secondaryColor,
             eyeColor = eyeColor,
+            rightEyeColor = rightEyeColor,
+            equippedAccessory = equippedAccessory,
             propColor = propColor,
+            bedColor = bedColor,
             selectedRoom = selectedRoom,
             pawCoins = pawCoins,
             unlockedIds = unlockedIds,
             onUnlockItem = onUnlockItem,
             onSelectCatProfile = onSelectCatProfile,
-            onSelectPrimaryColor = onSelectPrimaryColor,
-            onSelectSecondaryColor = onSelectSecondaryColor,
             onSelectPropColor = onSelectPropColor,
+            onSelectBedColor = onSelectBedColor,
             onSelectRoom = onSelectRoom,
             onDismiss = { showCustomizeDialog = false }
         )
     }
+
+    if (showJournalDialog) {
+        CutieKatJournalDialog(
+            catName = catName,
+            catNickname = catNickname,
+            primaryColor = primaryColor,
+            secondaryColor = secondaryColor,
+            eyeColor = eyeColor,
+            rightEyeColor = rightEyeColor,
+            equippedAccessory = equippedAccessory,
+            selectedRoom = selectedRoom,
+            dailyFavoriteRoom = dailyFavoriteRoom,
+            sessionMood = liveMood,
+            affectionXp = affectionXp,
+            pawCoins = pawCoins,
+            unlockedIds = unlockedIds,
+            discoveredSecrets = discoveredSecrets,
+            discoveredSecretRecords = discoveredSecretRecords,
+            collectedStickers = collectedStickers,
+            toyUsageCounts = toyUsageCounts,
+            initialTab = journalInitialTab,
+            onUpdateNickname = { newName ->
+                onUpdateNickname(newName)
+                if (newName.trim().isNotEmpty()) {
+                    dispatchSecretEvent(SecretEvent.NicknameSaved(newName.trim()))
+                }
+            },
+            onUnlockItem = onUnlockItem,
+            onSelectAccessory = { acc ->
+                onSelectAccessory(acc)
+                reactToEnvironment(EnvironmentalCue.EQUIPPED_OUTFIT, accessoryOverride = acc)
+            },
+            onTriggerSpecialReaction = { special ->
+                triggerAction(special, bypassMoodIgnore = true)
+            },
+            onDismiss = { showJournalDialog = false }
+        )
+    }
+}
+
+internal val BEDROOM_BEDSHEET_COLOR = CatCustomizationCatalog.DEFAULT_BED_COLOR
+internal val BEDROOM_BEDSHEET_BORDER = CatCustomizationCatalog.deriveBedBorderColor(CatCustomizationCatalog.DEFAULT_BED_COLOR)
+internal val BEDROOM_CURTAIN_COLOR = Color(0xFFF4EFE4)
+
+private fun Color.applyRoomLampTint(dim: Boolean): Color {
+    if (!dim) return this
+    val k = 0.36f
+    return Color(
+        red = red * (1f - k) + 0.10f * k,
+        green = green * (1f - k) + 0.12f * k,
+        blue = blue * (1f - k) + 0.36f * k,
+        alpha = alpha
+    )
 }
 
 private fun DrawScope.drawHouseRoomInterior(
@@ -682,21 +1871,431 @@ private fun DrawScope.drawHouseRoomInterior(
     floorTop: Float,
     isLampOn: Boolean,
     isWindowNight: Boolean,
-    isDecorActive: Boolean
+    isDecorActive: Boolean,
+    idleTimeSec: Float,
+    weather: WorldWeather = WorldWeather.SUNNY_BREEZE,
+    bedColor: Color = CatCustomizationCatalog.DEFAULT_BED_COLOR,
+    occludingSpotIndex: Int = -1,
+    hidingShakePx: Float = 0f,
+    hidingDisturbance: Float = 0f
 ) {
     when (room) {
-        HouseRoom.LIVING_ROOM -> drawLivingRoomEnvironment(room, w, h, floorTop, isLampOn, isWindowNight, isDecorActive)
-        HouseRoom.SUNNY_BEDROOM -> drawSunnyBedroomEnvironment(room, w, h, floorTop, isLampOn, isWindowNight, isDecorActive)
-        HouseRoom.GARDEN_SUNROOM -> drawGardenSunroomEnvironment(room, w, h, floorTop, isLampOn, isWindowNight, isDecorActive)
-        HouseRoom.ROYAL_CASTLE -> drawRoyalPalaceEnvironment(room, w, h, floorTop, isLampOn, isWindowNight, isDecorActive)
+        HouseRoom.LIVING_ROOM -> drawLivingRoomEnvironment(room, w, h, floorTop, isLampOn, isWindowNight, isDecorActive, weather, idleTimeSec)
+        HouseRoom.SUNNY_BEDROOM -> drawSunnyBedroomEnvironment(room, w, h, floorTop, isLampOn, isWindowNight, isDecorActive, weather, idleTimeSec, bedColor)
+        HouseRoom.GARDEN_SUNROOM -> drawGardenSunroomEnvironment(room, w, h, floorTop, isLampOn, isWindowNight, isDecorActive, weather, idleTimeSec)
+        HouseRoom.ROYAL_CASTLE -> drawRoyalPalaceEnvironment(room, w, h, floorTop, isLampOn, isWindowNight, isDecorActive, weather, idleTimeSec)
+        HouseRoom.OUTDOOR_CATIO -> drawOutdoorCatioEnvironment(room, w, h, floorTop, isLampOn, isWindowNight, isDecorActive, idleTimeSec, weather)
     }
-    // Subtle room dimming when the lamp is switched off
-    if (!isLampOn) {
-        drawRect(
-            color = Color(0xFF1A1D2E).copy(alpha = 0.22f),
-            topLeft = Offset.Zero,
-            size = Size(w, h)
-        )
+    // Draw EVERY persistent room hiding object that is not currently occluding Cutie Kat in Layer 3
+    val dpPx = 1.dp.toPx()
+    val spotsCount = computeRoomHidingSpotsDp(room, w / dpPx, h / dpPx).size
+    for (idx in 0 until spotsCount) {
+        if (idx != occludingSpotIndex) {
+            drawRoomHidingObjectForeground(
+                room = room,
+                spotIndex = idx,
+                w = w,
+                h = h,
+                floorTop = floorTop,
+                isLampOn = isLampOn,
+                isDecorActive = isDecorActive,
+                idleTimeSec = idleTimeSec,
+                shakePx = hidingShakePx,
+                disturbance = hidingDisturbance,
+                applyNightTint = false,
+                bedColor = bedColor
+            )
+        }
+    }
+}
+
+/**
+ * Draws the persistent occluding hiding object (`spotIndex`) that ALREADY exists in each room.
+ * Rendered behind the cat during normal play and in front of the cat while Cutie Kat physically
+ * enters, conceals behind/inside, shakes, peeks from, and bursts out of it.
+ */
+private fun DrawScope.drawRoomHidingObjectForeground(
+    room: HouseRoom,
+    spotIndex: Int = 0,
+    w: Float,
+    h: Float,
+    floorTop: Float,
+    isLampOn: Boolean,
+    isDecorActive: Boolean,
+    idleTimeSec: Float,
+    shakePx: Float,
+    disturbance: Float,
+    applyNightTint: Boolean,
+    bedColor: Color = CatCustomizationCatalog.DEFAULT_BED_COLOR
+) {
+    val dpPx = 1.dp.toPx()
+    val spot = computeRoomHidingSpotDp(room, w / dpPx, h / dpPx, spotIndex)
+    val left = spot.objectLeftDp * dpPx
+    val top = spot.objectTopDp * dpPx
+    val objW = spot.objectWidthDp * dpPx
+    val objH = spot.objectHeightDp * dpPx
+    val bottom = spot.objectBottomDp * dpPx
+    val wobbleDeg = (shakePx / dpPx) * 0.45f
+
+    withTransform({
+        translate(left = shakePx, top = 0f)
+        if (wobbleDeg != 0f) {
+            rotate(degrees = wobbleDeg, pivot = Offset(left + objW * 0.5f, bottom))
+        }
+    }) {
+        when (spot.spotId) {
+            "living_cupboard" -> {
+                // Chic Japanese Walnut Bookshelf with Sliding Shoji Cupboard below & Golden Cat Trophy Easter Egg!
+                val wood = Color(0xFF7A563E).applyRoomLampTint(applyNightTint)
+                val darkWood = Color(0xFF4E342E).applyRoomLampTint(applyNightTint)
+                val washiPaper = Color(0xFFFAF3E3).applyRoomLampTint(applyNightTint)
+                val bookCols = listOf(
+                    Color(0xFFD86B56).applyRoomLampTint(applyNightTint),
+                    Color(0xFF5D8AA8).applyRoomLampTint(applyNightTint),
+                    Color(0xFFE5B552).applyRoomLampTint(applyNightTint),
+                    Color(0xFF6B8E68).applyRoomLampTint(applyNightTint)
+                )
+                drawRoundRect(wood, Offset(left, top), Size(objW, objH), CornerRadius(6f * dpPx, 6f * dpPx))
+                // Upper bookshelf alcove with Ghibli art books & ceramic matcha teacup
+                val upperH = objH * 0.42f
+                drawRect(darkWood, Offset(left + 5f * dpPx, top + 6f * dpPx), Size(objW - 10f * dpPx, upperH))
+                bookCols.forEachIndexed { idx, bColor ->
+                    val popY = if (isDecorActive && idx == 1) -4f * dpPx else 0f
+                    drawRect(
+                        bColor,
+                        Offset(left + 9f * dpPx + idx * 10f * dpPx, top + 10f * dpPx + popY),
+                        Size(8f * dpPx, upperH - 6f * dpPx)
+                    )
+                }
+                // Ceramic Matcha Teapot resting on right side of shelf
+                drawCircle(Color(0xFF7CB342).applyRoomLampTint(applyNightTint), radius = 5.5f * dpPx, center = Offset(left + objW - 14f * dpPx, top + upperH - 2f * dpPx))
+                // Lower Sliding Shoji Paper Cupboard (visibly slides slightly open when Cutie Kat peeks/hides inside!)
+                val cupTop = top + upperH + 10f * dpPx
+                val cupH = (bottom - cupTop - 4f * dpPx).coerceAtLeast(24f * dpPx)
+                val slideOffset = disturbance * 5f * dpPx
+                drawRect(darkWood, Offset(left + 5f * dpPx, cupTop), Size(objW - 10f * dpPx, cupH))
+                drawRoundRect(
+                    washiPaper,
+                    Offset(left + 7f * dpPx - slideOffset, cupTop + 2f * dpPx),
+                    Size(objW - 14f * dpPx, cupH - 4f * dpPx),
+                    CornerRadius(3f * dpPx, 3f * dpPx)
+                )
+                // Shoji wooden kumiko lattice lines
+                drawLine(wood, Offset(left + objW * 0.5f - slideOffset, cupTop + 2f * dpPx), Offset(left + objW * 0.5f - slideOffset, cupTop + cupH - 2f * dpPx), strokeWidth = 1.6f * dpPx)
+                drawLine(wood, Offset(left + 7f * dpPx - slideOffset, cupTop + cupH * 0.5f), Offset(left + objW - 7f * dpPx - slideOffset, cupTop + cupH * 0.5f), strokeWidth = 1.6f * dpPx)
+                if (isDecorActive) {
+                    // Easter egg: Golden Cat Trophy pops atop the walnut bookshelf!
+                    drawCircle(Color(0xFFFFD54F), radius = 7f * dpPx, center = Offset(left + objW * 0.5f, top - 7f * dpPx))
+                }
+                return@withTransform
+            }
+
+            "bedroom_wardrobe" -> {
+                // Chic Hinoki Wood Low Wardrobe / Nightstand Cabinet with Glowing Washi Bedside Lamp!
+                val hinoki = Color(0xFFA1826A).applyRoomLampTint(applyNightTint)
+                val drawer = Color(0xFF84644E).applyRoomLampTint(applyNightTint)
+                val knob = Color(0xFFFFD54F).applyRoomLampTint(applyNightTint)
+                drawRoundRect(hinoki, Offset(left, top), Size(objW, objH), CornerRadius(6f * dpPx, 6f * dpPx))
+                drawRoundRect(drawer, Offset(left + 6f * dpPx, top + 8f * dpPx), Size(objW - 12f * dpPx, objH * 0.36f), CornerRadius(4f * dpPx, 4f * dpPx))
+                drawRoundRect(drawer, Offset(left + 6f * dpPx, top + objH * 0.52f), Size(objW - 12f * dpPx, objH * 0.38f), CornerRadius(4f * dpPx, 4f * dpPx))
+                drawCircle(knob, radius = 3f * dpPx, center = Offset(left + objW * 0.5f, top + objH * 0.26f))
+                drawCircle(knob, radius = 3f * dpPx, center = Offset(left + objW * 0.5f, top + objH * 0.71f))
+                // Glowing Ceramic Washi Bedside Lamp perched on top
+                val lampCX = left + objW * 0.5f
+                if (isLampOn) {
+                    drawCircle(Color(0xFFFFF59D).copy(alpha = 0.42f), radius = 24f * dpPx, center = Offset(lampCX, top - 16f * dpPx))
+                }
+                drawRoundRect(Color(0xFFD7C8B6).applyRoomLampTint(applyNightTint), Offset(lampCX - 6f * dpPx, top - 11f * dpPx), Size(12f * dpPx, 11f * dpPx), CornerRadius(4f * dpPx, 4f * dpPx))
+                val shade = Path().apply {
+                    moveTo(lampCX - 10f * dpPx, top - 26f * dpPx)
+                    lineTo(lampCX + 10f * dpPx, top - 26f * dpPx)
+                    lineTo(lampCX + 15f * dpPx, top - 10f * dpPx)
+                    lineTo(lampCX - 15f * dpPx, top - 10f * dpPx)
+                    close()
+                }
+                drawPath(shade, color = if (isLampOn) Color(0xFFFFF8DC) else Color(0xFFB0BEC5).applyRoomLampTint(applyNightTint))
+                drawPath(shade, color = Color(0xFFC5A888).applyRoomLampTint(applyNightTint), style = Stroke(width = 1.8f * dpPx))
+                return@withTransform
+            }
+
+            "sunroom_bench" -> {
+                // Woven Rattan Sunroom Conservatory Bench with Draped Botanical Linen Skirt!
+                val rattan = Color(0xFFC29563).applyRoomLampTint(applyNightTint)
+                val rattanDark = Color(0xFF9C7245).applyRoomLampTint(applyNightTint)
+                val cushion = Color(0xFF88B085).applyRoomLampTint(applyNightTint)
+                val skirt = Color(0xFFA5C8A0).applyRoomLampTint(applyNightTint)
+                drawRoundRect(rattan, Offset(left + 4f * dpPx, top), Size(objW - 8f * dpPx, objH * 0.52f), CornerRadius(10f * dpPx, 10f * dpPx), style = Stroke(width = 4.5f * dpPx))
+                for (slat in 1..5) {
+                    val sx = left + 4f * dpPx + (objW - 8f * dpPx) * (slat / 6f)
+                    drawLine(rattan, Offset(sx, top + 2f * dpPx), Offset(sx, top + objH * 0.50f), strokeWidth = 2.4f * dpPx)
+                }
+                // Botanical seat cushion & draped linen skirt concealing hiding cat underneath
+                val sway = disturbance * sin(idleTimeSec * 9f) * 2.5f * dpPx
+                drawRoundRect(cushion, Offset(left, top + objH * 0.42f), Size(objW, objH * 0.22f), CornerRadius(8f * dpPx, 8f * dpPx))
+                drawRoundRect(skirt, Offset(left + 4f * dpPx + sway * 0.4f, top + objH * 0.56f), Size(objW - 8f * dpPx, objH * 0.40f), CornerRadius(6f * dpPx, 6f * dpPx))
+                drawLine(rattanDark, Offset(left + 8f * dpPx, top + objH * 0.62f), Offset(left + 8f * dpPx, bottom + 2f * dpPx), strokeWidth = 4f * dpPx, cap = StrokeCap.Round)
+                drawLine(rattanDark, Offset(left + objW - 8f * dpPx, top + objH * 0.62f), Offset(left + objW - 8f * dpPx, bottom + 2f * dpPx), strokeWidth = 4f * dpPx, cap = StrokeCap.Round)
+                return@withTransform
+            }
+
+            "palace_left_drape", "palace_right_drape" -> {
+                // Fluted Marble Palace Column Draped with Lush Plum-Velvet Curtain & Golden Tieback!
+                val marble = Color(0xFFF3EFE8).applyRoomLampTint(applyNightTint)
+                val gold = Color(0xFFD9A33E).applyRoomLampTint(applyNightTint)
+                val velvet = Color(0xFF7B2D8E).applyRoomLampTint(applyNightTint)
+                val velvetLight = Color(0xFF9C42B0).applyRoomLampTint(applyNightTint)
+                val cx = left + objW * 0.5f
+                drawRect(marble, Offset(cx - 12f * dpPx, top - 16f * dpPx), Size(24f * dpPx, objH + 16f * dpPx))
+                drawRoundRect(gold, Offset(cx - 18f * dpPx, bottom - 12f * dpPx), Size(36f * dpPx, 12f * dpPx), CornerRadius(4f * dpPx, 4f * dpPx))
+                // Sweeping plum-velvet curtain folds concealing Cutie Kat behind the column
+                val rustle = disturbance * sin(idleTimeSec * 9f) * 3f * dpPx
+                drawRoundRect(velvet, Offset(left + 2f * dpPx + rustle * 0.4f, top), Size(objW - 4f * dpPx, objH - 2f * dpPx), CornerRadius(14f * dpPx, 14f * dpPx))
+                drawRoundRect(velvetLight, Offset(left + objW * 0.22f + rustle * 0.3f, top + 4f * dpPx), Size(objW * 0.28f, objH - 10f * dpPx), CornerRadius(8f * dpPx, 8f * dpPx))
+                // Golden rope sash tieback
+                drawLine(gold, Offset(left + 4f * dpPx, top + objH * 0.54f), Offset(left + objW - 4f * dpPx, top + objH * 0.54f), strokeWidth = 3.5f * dpPx, cap = StrokeCap.Round)
+                drawCircle(gold, radius = 4.5f * dpPx, center = Offset(cx, top + objH * 0.56f))
+                return@withTransform
+            }
+
+            "catio_planter" -> {
+                // Cozy Cedar Garden Shrub Planter nestled beside the right winter tree base!
+                val cedar = Color(0xFF8D6E63).applyRoomLampTint(applyNightTint)
+                val cedarDark = Color(0xFF4E342E).applyRoomLampTint(applyNightTint)
+                val bushDark = Color(0xFF388E3C).applyRoomLampTint(applyNightTint)
+                val bushLight = Color(0xFF66BB6A).applyRoomLampTint(applyNightTint)
+                val rustle = disturbance * sin(idleTimeSec * 10f) * 3f * dpPx
+                val boxH = objH * 0.44f
+                val boxTop = bottom - boxH
+                drawOval(bushDark, Offset(left + rustle * 0.5f, top + 8f * dpPx), Size(objW * 0.65f, objH * 0.62f))
+                drawOval(bushLight, Offset(left + objW * 0.32f - rustle * 0.5f, top + 4f * dpPx), Size(objW * 0.68f, objH * 0.64f))
+                drawOval(bushLight, Offset(left + objW * 0.16f, top), Size(objW * 0.68f, objH * 0.56f))
+                drawRoundRect(cedar, Offset(left + 4f * dpPx, boxTop), Size(objW - 8f * dpPx, boxH), CornerRadius(6f * dpPx, 6f * dpPx))
+                drawRoundRect(cedarDark, Offset(left + 4f * dpPx, boxTop), Size(objW - 8f * dpPx, boxH), CornerRadius(6f * dpPx, 6f * dpPx), style = Stroke(width = 2f * dpPx))
+                return@withTransform
+            }
+        }
+
+        when (room) {
+            HouseRoom.LIVING_ROOM -> {
+                // Persistent Plush Living Room Sofa with cushions, armrests & throw pillows
+                val legColor = Color(0xFF4E342E).applyRoomLampTint(applyNightTint)
+                val backColor = Color(0xFFD87A56).applyRoomLampTint(applyNightTint)
+                val seatColor = Color(0xFFE68A65).applyRoomLampTint(applyNightTint)
+                val armColor = Color(0xFFC86946).applyRoomLampTint(applyNightTint)
+                val yellowPillow = Color(0xFFFFD54F).applyRoomLampTint(applyNightTint)
+                val tealPillow = Color(0xFF4DB6AC).applyRoomLampTint(applyNightTint)
+
+                // Sofa legs
+                drawLine(legColor, Offset(left + 12f * dpPx, bottom - 8f * dpPx), Offset(left + 12f * dpPx, bottom + 2f * dpPx), strokeWidth = 4.5f * dpPx, cap = StrokeCap.Round)
+                drawLine(legColor, Offset(left + objW - 12f * dpPx, bottom - 8f * dpPx), Offset(left + objW - 12f * dpPx, bottom + 2f * dpPx), strokeWidth = 4.5f * dpPx, cap = StrokeCap.Round)
+                // Tall plush backrest (fully conceals tucked cat behind it!)
+                drawRoundRect(backColor, Offset(left + 5f * dpPx, top), Size(objW - 10f * dpPx, objH * 0.72f), CornerRadius(12f * dpPx, 12f * dpPx))
+                // Lower front base skirt & seat cushions
+                drawRoundRect(armColor, Offset(left + 6f * dpPx, top + objH * 0.66f), Size(objW - 12f * dpPx, objH * 0.28f), CornerRadius(6f * dpPx, 6f * dpPx))
+                drawRoundRect(seatColor, Offset(left + 7f * dpPx, top + objH * 0.46f), Size((objW - 16f * dpPx) / 2f, objH * 0.42f), CornerRadius(9f * dpPx, 9f * dpPx))
+                drawRoundRect(seatColor, Offset(left + objW / 2f + 1f * dpPx, top + objH * 0.46f), Size((objW - 16f * dpPx) / 2f, objH * 0.42f), CornerRadius(9f * dpPx, 9f * dpPx))
+                // Rolled armrests
+                drawRoundRect(armColor, Offset(left - 2f * dpPx, top + objH * 0.28f), Size(16f * dpPx, objH * 0.66f), CornerRadius(8f * dpPx, 8f * dpPx))
+                drawRoundRect(armColor, Offset(left + objW - 14f * dpPx, top + objH * 0.28f), Size(16f * dpPx, objH * 0.66f), CornerRadius(8f * dpPx, 8f * dpPx))
+                // Throw pillows (wiggle slightly when Cutie Kat hides behind them!)
+                val pillowJiggle = disturbance * sin(idleTimeSec * 8f) * 2f * dpPx
+                drawRoundRect(yellowPillow, Offset(left + 16f * dpPx, top + objH * 0.22f + pillowJiggle), Size(20f * dpPx, 20f * dpPx), CornerRadius(6f * dpPx, 6f * dpPx))
+                drawRoundRect(tealPillow, Offset(left + objW - 36f * dpPx, top + objH * 0.22f - pillowJiggle), Size(20f * dpPx, 20f * dpPx), CornerRadius(6f * dpPx, 6f * dpPx))
+            }
+
+            HouseRoom.SUNNY_BEDROOM -> {
+                // Persistent Patchwork Quilted Bedsheet always honoring the player's saved bedColor!
+                // (Bed headboard, mattress & fluffed pillows remain behind Cutie Kat so she dives right under the quilt!)
+                val quiltColor = bedColor.applyRoomLampTint(applyNightTint)
+                val quiltBorder = CatCustomizationCatalog.deriveBedBorderColor(bedColor).copy(alpha = 0.55f).applyRoomLampTint(applyNightTint)
+                val stitchColor = Color(0xFFFDFBF7).copy(alpha = 0.65f).applyRoomLampTint(applyNightTint)
+                val frameColor = Color(0xFF6D4C41).applyRoomLampTint(applyNightTint)
+
+                val quiltLeft = left + 6f * dpPx
+                val quiltW = objW * 0.80f
+                val bulgeUp = disturbance * 10f * dpPx
+                val quiltTop = top + objH * 0.14f - bulgeUp * 0.5f
+                val quiltH = (bottom - quiltTop - 2f * dpPx).coerceAtLeast(objH * 0.68f)
+
+                // Soft quilt dome mound when Cutie Kat is tucked underneath
+                if (disturbance > 0.02f) {
+                    drawOval(
+                        color = quiltColor,
+                        topLeft = Offset(quiltLeft + quiltW * 0.14f, quiltTop - bulgeUp * 0.7f),
+                        size = Size(quiltW * 0.72f, 24f * dpPx)
+                    )
+                }
+                drawRoundRect(quiltColor, Offset(quiltLeft, quiltTop), Size(quiltW, quiltH), CornerRadius(10f * dpPx, 10f * dpPx))
+                drawRoundRect(quiltBorder, Offset(quiltLeft, quiltTop), Size(quiltW, quiltH), CornerRadius(10f * dpPx, 10f * dpPx), style = Stroke(width = 1.6f * dpPx))
+                for (q in 1..3) {
+                    val qx = quiltLeft + quiltW * (q / 4f)
+                    drawLine(stitchColor, Offset(qx, quiltTop + 4f * dpPx), Offset(qx, quiltTop + quiltH - 4f * dpPx), strokeWidth = 1.6f * dpPx)
+                }
+                drawLine(stitchColor, Offset(quiltLeft + 5f * dpPx, quiltTop + quiltH * 0.5f), Offset(quiltLeft + quiltW - 5f * dpPx, quiltTop + quiltH * 0.5f), strokeWidth = 1.6f * dpPx)
+                // Bed rail base strip anchoring bottom edge
+                drawRoundRect(frameColor, Offset(left + 4f * dpPx, bottom - 7f * dpPx), Size(objW - 10f * dpPx, 7f * dpPx), CornerRadius(3f * dpPx, 3f * dpPx))
+            }
+
+            HouseRoom.GARDEN_SUNROOM -> {
+                // Persistent Lush Potted Monstera Tropical Plant (with blooming tropical flower easter egg!)
+                val centerX = left + objW * 0.5f
+                val leafDark = Color(0xFF2E7D32).applyRoomLampTint(applyNightTint)
+                val leafMid = Color(0xFF388E3C).applyRoomLampTint(applyNightTint)
+                val leafLight = Color(0xFF4CAF50).applyRoomLampTint(applyNightTint)
+                val potBody = Color(0xFFD87A56).applyRoomLampTint(applyNightTint)
+                val potRim = Color(0xFFC86946).applyRoomLampTint(applyNightTint)
+                val rustle = disturbance * sin(idleTimeSec * 10f) * 3f * dpPx
+
+                val potH = objH * 0.38f
+                val potW = objW * 0.62f
+                val potTop = bottom - potH
+
+                // Rich overlapping tropical Monstera canopy (fully conceals tucked cat behind it!)
+                drawOval(leafDark, Offset(left - 2f * dpPx + rustle, top + objH * 0.14f), Size(objW * 0.58f, objH * 0.64f))
+                drawOval(leafMid, Offset(left + objW * 0.44f - rustle, top + objH * 0.10f), Size(objW * 0.58f, objH * 0.66f))
+                drawOval(leafLight, Offset(left + objW * 0.18f + rustle * 0.5f, top), Size(objW * 0.64f, objH * 0.68f))
+                drawOval(leafMid, Offset(left + objW * 0.08f, top + objH * 0.30f), Size(objW * 0.84f, objH * 0.48f))
+                // Leaf center veins
+                drawLine(Color(0xFFA5D6A7).applyRoomLampTint(applyNightTint), Offset(centerX, potTop + 2f * dpPx), Offset(centerX + rustle * 0.5f, top + 12f * dpPx), strokeWidth = 2f * dpPx, cap = StrokeCap.Round)
+                drawLine(Color(0xFF81C784).applyRoomLampTint(applyNightTint), Offset(centerX - 8f * dpPx, potTop + 4f * dpPx), Offset(left + 16f * dpPx + rustle, top + objH * 0.28f), strokeWidth = 1.8f * dpPx, cap = StrokeCap.Round)
+                drawLine(Color(0xFF81C784).applyRoomLampTint(applyNightTint), Offset(centerX + 8f * dpPx, potTop + 4f * dpPx), Offset(left + objW - 16f * dpPx - rustle, top + objH * 0.24f), strokeWidth = 1.8f * dpPx, cap = StrokeCap.Round)
+
+                if (isDecorActive) {
+                    // Easter egg: Tropical pink & yellow flower blooms atop the Monstera when tapped!
+                    drawCircle(Color(0xFFFF80AB).applyRoomLampTint(applyNightTint), radius = 10f * dpPx, center = Offset(centerX + rustle * 0.4f, top + 12f * dpPx))
+                    drawCircle(Color(0xFFFFF59D).applyRoomLampTint(applyNightTint), radius = 4.5f * dpPx, center = Offset(centerX + rustle * 0.4f, top + 12f * dpPx))
+                }
+                // Terracotta pot
+                drawRoundRect(potBody, Offset(centerX - potW * 0.5f, potTop), Size(potW, potH), CornerRadius(7f * dpPx, 7f * dpPx))
+                drawRoundRect(potRim, Offset(centerX - potW * 0.56f, potTop - 3f * dpPx), Size(potW * 1.12f, 10f * dpPx), CornerRadius(4.5f * dpPx, 4.5f * dpPx))
+            }
+
+            HouseRoom.ROYAL_CASTLE -> {
+                // Persistent Royal Velvet Throne with Golden Frame, Diamond Tufting & Crown Crest (with jewel easter egg!)
+                val goldFrame = Color(0xFFFFB300).applyRoomLampTint(applyNightTint)
+                val goldBright = Color(0xFFFFD54F).applyRoomLampTint(applyNightTint)
+                val velvetDeep = Color(0xFF8E24AA).applyRoomLampTint(applyNightTint)
+                val velvetSeat = Color(0xFFAB47BC).applyRoomLampTint(applyNightTint)
+
+                // Tall golden-framed velvet backrest
+                drawRoundRect(goldFrame, Offset(left, top), Size(objW, objH * 0.90f), CornerRadius(18f * dpPx, 18f * dpPx))
+                drawRoundRect(velvetDeep, Offset(left + 4.5f * dpPx, top + 4.5f * dpPx), Size(objW - 9f * dpPx, objH * 0.80f), CornerRadius(14f * dpPx, 14f * dpPx))
+                for (b in 1..3) {
+                    val bx = left + objW * (b / 4f)
+                    drawCircle(goldBright, radius = 2.5f * dpPx, center = Offset(bx, top + objH * 0.28f))
+                    drawCircle(goldBright, radius = 2.5f * dpPx, center = Offset(bx, top + objH * 0.48f))
+                }
+                // Royal Crown Crest atop throne
+                val crownX = left + objW / 2f
+                val crownPath = Path().apply {
+                    moveTo(crownX - 12f * dpPx, top + 2f * dpPx)
+                    lineTo(crownX - 15f * dpPx, top - 11f * dpPx)
+                    lineTo(crownX - 6f * dpPx, top - 5f * dpPx)
+                    lineTo(crownX, top - 14f * dpPx)
+                    lineTo(crownX + 6f * dpPx, top - 5f * dpPx)
+                    lineTo(crownX + 15f * dpPx, top - 11f * dpPx)
+                    lineTo(crownX + 12f * dpPx, top + 2f * dpPx)
+                    close()
+                }
+                drawPath(crownPath, color = goldBright)
+                if (isDecorActive) {
+                    // Easter egg: Glowing ruby & emerald jewels on the royal crown!
+                    drawCircle(Color(0xFFFF1744), radius = 3.5f * dpPx, center = Offset(crownX, top - 14f * dpPx))
+                    drawCircle(Color(0xFF00E676), radius = 2.8f * dpPx, center = Offset(crownX - 14f * dpPx, top - 11f * dpPx))
+                    drawCircle(Color(0xFF00E676), radius = 2.8f * dpPx, center = Offset(crownX + 14f * dpPx, top - 11f * dpPx))
+                }
+                // Plush velvet seat & golden legs
+                drawRoundRect(velvetSeat, Offset(left - 3f * dpPx, top + objH * 0.56f), Size(objW + 6f * dpPx, objH * 0.34f), CornerRadius(9f * dpPx, 9f * dpPx))
+                drawLine(goldFrame, Offset(left + 7f * dpPx, bottom - 10f * dpPx), Offset(left + 7f * dpPx, bottom + 2f * dpPx), strokeWidth = 4.5f * dpPx, cap = StrokeCap.Round)
+                drawLine(goldFrame, Offset(left + objW - 7f * dpPx, bottom - 10f * dpPx), Offset(left + objW - 7f * dpPx, bottom + 2f * dpPx), strokeWidth = 4.5f * dpPx, cap = StrokeCap.Round)
+            }
+
+            HouseRoom.OUTDOOR_CATIO -> {
+                // Persistent Cedar Outdoor Cat Shelter (solid left hideaway cubby + open right arched doorway!)
+                // topped with the interactive Cat Grass Planter & Butterfly Easter Egg!
+                val cedarWall = Color(0xFF8D6E63).applyRoomLampTint(applyNightTint)
+                val cedarPlank = Color(0xFF6D4C41).applyRoomLampTint(applyNightTint)
+                val cedarDark = Color(0xFF4E342E).applyRoomLampTint(applyNightTint)
+                val planterColor = Color(0xFFBCAAA4).applyRoomLampTint(applyNightTint)
+                val grassColor = Color(0xFF66BB6A).applyRoomLampTint(applyNightTint)
+
+                val roofPlanterH = 16f * dpPx
+                val cabinTop = top + roofPlanterH
+                val cabinH = (bottom - cabinTop).coerceAtLeast(48f * dpPx)
+
+                // Doorway spans x = left + objW*0.58 .. left + objW*0.92 so the cat visibly walks IN and OUT!
+                val doorLeft = left + objW * 0.58f
+                val doorRight = left + objW * 0.92f
+                val doorTop = cabinTop + 14f * dpPx
+
+                // 1. Solid Left Hideaway Cabin Wall (completely conceals Cutie Kat inside!)
+                drawRoundRect(
+                    color = cedarWall,
+                    topLeft = Offset(left, cabinTop),
+                    size = Size(doorLeft - left + 4f * dpPx, cabinH),
+                    cornerRadius = CornerRadius(6f * dpPx, 6f * dpPx)
+                )
+                // 2. Top Lintel Beam above the open arched doorway
+                drawRoundRect(
+                    color = cedarWall,
+                    topLeft = Offset(doorLeft - 2f * dpPx, cabinTop),
+                    size = Size(left + objW - doorLeft + 2f * dpPx, doorTop - cabinTop + 4f * dpPx),
+                    cornerRadius = CornerRadius(4f * dpPx, 4f * dpPx)
+                )
+                // 3. Right Side Post framing the open doorway
+                drawRoundRect(
+                    color = cedarWall,
+                    topLeft = Offset(doorRight, cabinTop),
+                    size = Size(left + objW - doorRight, cabinH),
+                    cornerRadius = CornerRadius(4f * dpPx, 4f * dpPx)
+                )
+                // Horizontal cedar plank lines on the solid left hideaway wall
+                for (pl in 1..4) {
+                    val py = cabinTop + cabinH * (pl / 5f)
+                    drawLine(cedarPlank, Offset(left + 3f * dpPx, py), Offset(doorLeft - 2f * dpPx, py), strokeWidth = 1.4f * dpPx)
+                }
+                // Cute carved cat-head emblem on the cedar hideaway wall
+                val emblemX = left + (doorLeft - left) * 0.48f
+                val emblemY = cabinTop + cabinH * 0.52f
+                drawCircle(cedarDark.copy(alpha = 0.55f), radius = 9f * dpPx, center = Offset(emblemX, emblemY))
+                // Outer cedar frame trim & doorway trim
+                drawRoundRect(cedarDark, Offset(left, cabinTop), Size(objW, cabinH), CornerRadius(6f * dpPx, 6f * dpPx), style = Stroke(width = 2.2f * dpPx))
+                drawLine(cedarDark, Offset(doorLeft, doorTop), Offset(doorLeft, bottom), strokeWidth = 2.2f * dpPx)
+                drawLine(cedarDark, Offset(doorRight, doorTop), Offset(doorRight, bottom), strokeWidth = 2.2f * dpPx)
+                drawLine(cedarDark, Offset(doorLeft, doorTop), Offset(doorRight, doorTop), strokeWidth = 2.4f * dpPx)
+
+                // 4. Roof Cat Grass Planter Box integrated right on top of the Cedar Shelter
+                drawRoundRect(planterColor, Offset(left - 4f * dpPx, top), Size(objW + 8f * dpPx, roofPlanterH + 2f * dpPx), CornerRadius(4f * dpPx, 4f * dpPx))
+                drawRoundRect(cedarDark, Offset(left - 4f * dpPx, top), Size(objW + 8f * dpPx, roofPlanterH + 2f * dpPx), CornerRadius(4f * dpPx, 4f * dpPx), style = Stroke(width = 1.6f * dpPx))
+
+                for (g in 0..14) {
+                    val gx = left + 4f * dpPx + g * (objW - 8f * dpPx) / 14f
+                    val bladeH = 11f * dpPx + sin(g * 1.5f) * 3.5f * dpPx
+                    val sway = sin(idleTimeSec * 2f + g) * 2f * dpPx + shakePx * 0.5f
+                    drawLine(
+                        color = grassColor,
+                        start = Offset(gx, top + 2f * dpPx),
+                        end = Offset(gx + sway, top - bladeH),
+                        strokeWidth = 2f * dpPx,
+                        cap = StrokeCap.Round
+                    )
+                }
+
+                // Easter egg: Fluttering butterflies above the shelter's Cat Grass Planter when tapped!
+                if (isDecorActive) {
+                    val decorCenterX = left + objW * 0.5f
+                    for (b in 0..2) {
+                        val flap = sin(idleTimeSec * 12f + b * 2f) * 4f * dpPx
+                        val bx = decorCenterX - 28f * dpPx + b * 28f * dpPx + sin(idleTimeSec * 2f + b) * 9f * dpPx
+                        val by = top - 24f * dpPx - b * 9f * dpPx + cos(idleTimeSec * 2.5f + b) * 5f * dpPx
+                        val wingColor = if (b == 0) Color(0xFFFF4081) else if (b == 1) Color(0xFFFFB300) else Color(0xFF00E5FF)
+                        drawCircle(wingColor, radius = 4.5f * dpPx, center = Offset(bx - 3f * dpPx, by - flap / 2f))
+                        drawCircle(wingColor, radius = 4.5f * dpPx, center = Offset(bx + 3f * dpPx, by - flap / 2f))
+                        drawCircle(Color(0xFF212121), radius = 1.6f * dpPx, center = Offset(bx, by))
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -704,7 +2303,7 @@ private fun DrawScope.drawHouseRoomInterior(
  * Draws the FULL 100% Bathroom Scene (both wall and tiled floor) when the camera scrolls left for SHOWER_BREAK,
  * preventing any house room floor overlap.
  */
-private fun DrawScope.drawFullBathroomScene(
+internal fun DrawScope.drawFullBathroomScene(
     w: Float,
     h: Float,
     floorTop: Float,
@@ -804,107 +2403,83 @@ private fun DrawScope.drawLivingRoomEnvironment(
     floorTop: Float,
     isLampOn: Boolean,
     isWindowNight: Boolean,
-    isDecorActive: Boolean
+    isDecorActive: Boolean,
+    weather: WorldWeather = WorldWeather.SUNNY_BREEZE,
+    idleTimeSec: Float = 0f
 ) {
-    // 1. Wallpaper stripes + lower wooden wainscoting panel texture
+    // 1. Hand-painted Ghibli sunlit plaster wall gradient + warm Hinoki wainscoting panels
+    drawRect(
+        brush = Brush.verticalGradient(
+            listOf(Color(0xFFFCF5E8), Color(0xFFF3E4CE)),
+            startY = 0f,
+            endY = floorTop
+        ),
+        topLeft = Offset.Zero,
+        size = Size(w, floorTop)
+    )
     val wainscotTop = floorTop * 0.68f
     val stripeStep = w / 12f
     for (i in 0..12) {
         drawLine(
-            color = room.trimColor.copy(alpha = 0.25f),
+            color = room.trimColor.copy(alpha = 0.18f),
             start = Offset(i * stripeStep, 0f),
             end = Offset(i * stripeStep, wainscotTop),
-            strokeWidth = 5f
+            strokeWidth = 4f
         )
     }
     drawRect(
-        color = Color(0xFFF7E4CC),
+        color = Color(0xFFEFDEC4),
         topLeft = Offset(0f, wainscotTop),
         size = Size(w, floorTop - wainscotTop)
     )
     drawLine(
-        color = room.trimColor,
+        color = Color(0xFF8D6E63),
         start = Offset(0f, wainscotTop),
         end = Offset(w, wainscotTop),
-        strokeWidth = 5f
+        strokeWidth = 4.5f
     )
     val panelW = w / 5f
     for (i in 0..4) {
         drawRoundRect(
-            color = room.trimColor,
+            color = Color(0xFF8D6E63).copy(alpha = 0.55f),
             topLeft = Offset(i * panelW + 12f, wainscotTop + 12f),
             size = Size(panelW - 24f, (floorTop - wainscotTop) - 28f),
             cornerRadius = CornerRadius(4f, 4f),
-            style = Stroke(width = 2.5f)
+            style = Stroke(width = 2.2f)
         )
     }
 
-    // 2. Curtained Living Room Window (upper right) - Tap to toggle Sunny Day / Starry Night!
+    // 2. Chic Japanese Shoji-Framed Window overlooking Cat City tiled roofs & Ghibli sky!
     val winLeft = w * 0.60f
     val winTop = h * 0.06f
     val winW = w * 0.30f
     val winH = h * 0.26f
-    drawRoundRect(
-        color = if (isWindowNight) Color(0xFF1A237E) else Color(0xFF81D4FA),
-        topLeft = Offset(winLeft, winTop),
-        size = Size(winW, winH),
-        cornerRadius = CornerRadius(14f, 14f)
-    )
-    drawCircle(
-        color = if (isWindowNight) Color(0xFFFFF9C4) else Color(0xFFFFF59D),
-        radius = 18f,
-        center = Offset(winLeft + winW * 0.72f, winTop + winH * 0.28f)
-    )
-    if (isWindowNight) {
-        // Crescent Moon cutout + twinkling stars
-        drawCircle(
-            color = Color(0xFF1A237E),
-            radius = 14f,
-            center = Offset(winLeft + winW * 0.66f, winTop + winH * 0.24f)
-        )
-        drawCircle(Color.White, radius = 2.5f, center = Offset(winLeft + winW * 0.25f, winTop + winH * 0.22f))
-        drawCircle(Color.White, radius = 3f, center = Offset(winLeft + winW * 0.38f, winTop + winH * 0.38f))
-        drawCircle(Color.White, radius = 2.5f, center = Offset(winLeft + winW * 0.20f, winTop + winH * 0.55f))
-    }
-    drawOval(
-        color = if (isWindowNight) Color(0xFF2E7D32) else Color(0xFF81C784),
-        topLeft = Offset(winLeft, winTop + winH * 0.70f),
-        size = Size(winW, winH * 0.35f)
+    drawGhibliWindowSkyAndJapaneseRoofs(
+        left = winLeft,
+        top = winTop,
+        width = winW,
+        height = winH,
+        weather = weather,
+        isWindowNight = isWindowNight,
+        idleTimeSec = idleTimeSec
     )
     drawRoundRect(
-        color = Color.White,
+        color = Color(0xFF6D4C41),
         topLeft = Offset(winLeft, winTop),
         size = Size(winW, winH),
-        cornerRadius = CornerRadius(14f, 14f),
-        style = Stroke(width = 7f)
+        cornerRadius = CornerRadius(10f, 10f),
+        style = Stroke(width = 6f)
     )
-    drawLine(Color.White, Offset(winLeft + winW / 2f, winTop), Offset(winLeft + winW / 2f, winTop + winH), strokeWidth = 5f)
-    drawLine(Color.White, Offset(winLeft, winTop + winH / 2f), Offset(winLeft + winW, winTop + winH / 2f), strokeWidth = 5f)
-    // Curtain rod & side drapes
-    drawLine(Color(0xFF6D4C41), Offset(winLeft - 14f, winTop - 4f), Offset(winLeft + winW + 14f, winTop - 4f), strokeWidth = 6f, cap = StrokeCap.Round)
-    drawRoundRect(Color(0xFFE57373).copy(alpha = 0.85f), Offset(winLeft - 10f, winTop), Size(22f, winH + 10f), CornerRadius(8f, 8f))
-    drawRoundRect(Color(0xFFE57373).copy(alpha = 0.85f), Offset(winLeft + winW - 12f, winTop), Size(22f, winH + 10f), CornerRadius(8f, 8f))
+    drawLine(Color(0xFF6D4C41), Offset(winLeft + winW / 2f, winTop), Offset(winLeft + winW / 2f, winTop + winH), strokeWidth = 4f)
+    drawLine(Color(0xFF6D4C41), Offset(winLeft, winTop + winH / 2f), Offset(winLeft + winW, winTop + winH / 2f), strokeWidth = 4f)
+    // Curtain rod & linen side drapes
+    drawLine(Color(0xFF5D4037), Offset(winLeft - 14f, winTop - 4f), Offset(winLeft + winW + 14f, winTop - 4f), strokeWidth = 5.5f, cap = StrokeCap.Round)
+    drawRoundRect(Color(0xFFD98A7C).copy(alpha = 0.85f), Offset(winLeft - 10f, winTop), Size(20f, winH + 10f), CornerRadius(8f, 8f))
+    drawRoundRect(Color(0xFFD98A7C).copy(alpha = 0.85f), Offset(winLeft + winW - 10f, winTop), Size(20f, winH + 10f), CornerRadius(8f, 8f))
 
-    // 3. Wooden Bookshelf (center-left background) with colorful books (Tap to pop out a secret book!)
-    val shelfLeft = w * 0.31f
-    val shelfW = w * 0.14f
-    val shelfH = h * 0.25f
-    val shelfTop = floorTop - shelfH
-    drawRoundRect(Color(0xFF8D6E63), Offset(shelfLeft, shelfTop), Size(shelfW, shelfH), CornerRadius(6f, 6f))
-    drawRect(Color(0xFF5D4037), Offset(shelfLeft + 6f, shelfTop + 8f), Size(shelfW - 12f, shelfH * 0.42f))
-    drawRect(Color(0xFF5D4037), Offset(shelfLeft + 6f, shelfTop + shelfH * 0.54f), Size(shelfW - 12f, shelfH * 0.40f))
-    val bookColors = listOf(Color(0xFFEF5350), Color(0xFF42A5F5), Color(0xFFFFCA28), Color(0xFF66BB6A))
-    bookColors.forEachIndexed { idx, bColor ->
-        val popY = if (isDecorActive && idx == 1) -6f else 0f
-        drawRect(bColor, Offset(shelfLeft + 10f + idx * 11f, shelfTop + 14f + popY), Size(9f, shelfH * 0.35f))
-        drawRect(bookColors[(idx + 1) % 4], Offset(shelfLeft + 10f + idx * 11f, shelfTop + shelfH * 0.58f), Size(9f, shelfH * 0.35f))
-    }
-    if (isDecorActive) {
-        // Little golden cat trophy pops up on top of the bookshelf when tapped!
-        drawCircle(Color(0xFFFFD54F), radius = 9f, center = Offset(shelfLeft + shelfW * 0.5f, shelfTop - 9f))
-    }
+    // (3. Walnut Bookshelf & Shoji Cupboard + 5. Plush Designer Sofa are drawn by drawRoomHidingObjectForeground!)
 
-    // 4. Tall Standing Floor Lamp (right background) - Tap to switch Lamp ON / OFF!
+    // 4. Chic Akari-Inspired Washi Paper Standing Floor Lamp (right background) - Tap to toggle Lamp!
     val lampX = w * 0.88f
     val lampBaseY = floorTop - 4f
     val lampTopY = floorTop - h * 0.34f
@@ -934,27 +2509,8 @@ private fun DrawScope.drawLivingRoomEnvironment(
     drawPath(shadePath, color = if (isLampOn) Color(0xFFFFF8E1) else Color(0xFFB0BEC5))
     drawPath(shadePath, color = Color(0xFFE65100), style = Stroke(width = 3f))
 
-    // 5. Plush Living Room Sofa (center-right background) with cushions, armrests & throw pillows
-    val sofaLeft = w * 0.47f
-    val sofaW = w * 0.37f
-    val sofaH = h * 0.22f
-    val sofaTop = floorTop - sofaH
-    // Sofa legs
-    drawLine(Color(0xFF4E342E), Offset(sofaLeft + 14f, floorTop - 12f), Offset(sofaLeft + 14f, floorTop + 4f), strokeWidth = 7f, cap = StrokeCap.Round)
-    drawLine(Color(0xFF4E342E), Offset(sofaLeft + sofaW - 14f, floorTop - 12f), Offset(sofaLeft + sofaW - 14f, floorTop + 4f), strokeWidth = 7f, cap = StrokeCap.Round)
-    // Backrest
-    drawRoundRect(Color(0xFFD87A56), Offset(sofaLeft + 8f, sofaTop), Size(sofaW - 16f, sofaH * 0.68f), CornerRadius(18f, 18f))
-    // Seat cushions with stitched seam texture
-    drawRoundRect(Color(0xFFE68A65), Offset(sofaLeft + 10f, sofaTop + sofaH * 0.48f), Size((sofaW - 22f) / 2f, sofaH * 0.44f), CornerRadius(12f, 12f))
-    drawRoundRect(Color(0xFFE68A65), Offset(sofaLeft + sofaW / 2f + 1f, sofaTop + sofaH * 0.48f), Size((sofaW - 22f) / 2f, sofaH * 0.44f), CornerRadius(12f, 12f))
-    // Rolled armrests
-    drawRoundRect(Color(0xFFC86946), Offset(sofaLeft - 4f, sofaTop + sofaH * 0.28f), Size(22f, sofaH * 0.64f), CornerRadius(12f, 12f))
-    drawRoundRect(Color(0xFFC86946), Offset(sofaLeft + sofaW - 18f, sofaTop + sofaH * 0.28f), Size(22f, sofaH * 0.64f), CornerRadius(12f, 12f))
-    // Throw pillows
-    drawRoundRect(Color(0xFFFFD54F), Offset(sofaLeft + 20f, sofaTop + sofaH * 0.22f), Size(28f, 28f), CornerRadius(8f, 8f))
-    drawRoundRect(Color(0xFF4DB6AC), Offset(sofaLeft + sofaW - 48f, sofaTop + sofaH * 0.22f), Size(28f, 28f), CornerRadius(8f, 8f))
-
-    // 6. Oak Hardwood Plank Floor with staggered joints & braided oval rug with fringe
+    // 5. Oak Hardwood Plank Floor with staggered joints & braided oval rug with fringe
+    // (The persistent Plush Living Room Sofa is rendered by drawRoomHidingObjectForeground so Cutie Kat can hide behind it!)
     drawRect(room.floorColor, Offset(0f, floorTop), Size(w, h - floorTop))
     val floorH = h - floorTop
     for (row in 1..4) {
@@ -988,100 +2544,73 @@ private fun DrawScope.drawSunnyBedroomEnvironment(
     floorTop: Float,
     isLampOn: Boolean,
     isWindowNight: Boolean,
-    isDecorActive: Boolean
+    isDecorActive: Boolean,
+    weather: WorldWeather = WorldWeather.SUNNY_BREEZE,
+    idleTimeSec: Float = 0f,
+    bedColor: Color = CatCustomizationCatalog.DEFAULT_BED_COLOR
 ) {
-    // 1. Pastel polka-dot / diamond bedroom wallpaper texture
+    // 1. Soft watercolor Ghibli sunlit loft bedroom wallpaper gradient honoring room.wallColor & delicate dots
+    drawRect(
+        brush = Brush.verticalGradient(
+            listOf(Color(0xFFF3F9FE), room.wallColor),
+            startY = 0f,
+            endY = floorTop
+        ),
+        topLeft = Offset.Zero,
+        size = Size(w, floorTop)
+    )
     val cols = 10
     val rows = 5
     for (r in 0..rows) {
         for (c in 0..cols) {
             val dx = (c + (r % 2) * 0.5f) * (w / cols)
             val dy = r * (floorTop / (rows + 0.5f)) + 18f
-            drawCircle(room.trimColor.copy(alpha = 0.45f), radius = 4f, center = Offset(dx, dy))
+            drawCircle(room.trimColor.copy(alpha = 0.35f), radius = 3.5f, center = Offset(dx, dy))
         }
     }
 
-    // 2. Arched Bedroom Window (center-left) - Tap to toggle Sunny Day / Starry Night!
+    // 2. Arched Kichijoji Loft Window with Studio Ghibli sky & Japanese rooftops!
     val winLeft = w * 0.34f
     val winTop = h * 0.06f
     val winW = w * 0.22f
     val winH = h * 0.28f
-    drawRoundRect(
-        color = if (isWindowNight) Color(0xFF1A237E) else Color(0xFF90CAF9),
-        topLeft = Offset(winLeft, winTop),
-        size = Size(winW, winH),
-        cornerRadius = CornerRadius(winW / 2f, winW / 2f)
+    drawGhibliWindowSkyAndJapaneseRoofs(
+        left = winLeft,
+        top = winTop,
+        width = winW,
+        height = winH,
+        weather = weather,
+        isWindowNight = isWindowNight,
+        idleTimeSec = idleTimeSec
     )
-    drawCircle(
-        color = if (isWindowNight) Color(0xFFFFF9C4) else Color(0xFFFFF59D),
-        radius = 16f,
-        center = Offset(winLeft + winW * 0.68f, winTop + winH * 0.32f)
-    )
-    if (isWindowNight) {
-        drawCircle(Color(0xFF1A237E), radius = 12f, center = Offset(winLeft + winW * 0.62f, winTop + winH * 0.28f))
-        drawCircle(Color.White, radius = 2.5f, center = Offset(winLeft + winW * 0.28f, winTop + winH * 0.24f))
-        drawCircle(Color.White, radius = 2.5f, center = Offset(winLeft + winW * 0.38f, winTop + winH * 0.45f))
-    } else {
-        drawOval(Color.White.copy(alpha = 0.9f), Offset(winLeft + winW * 0.15f, winTop + winH * 0.52f), Size(winW * 0.55f, winH * 0.22f))
-    }
-    drawRoundRect(Color.White, Offset(winLeft, winTop), Size(winW, winH), CornerRadius(winW / 2f, winW / 2f), style = Stroke(width = 6f))
-    drawLine(Color.White, Offset(winLeft + winW / 2f, winTop), Offset(winLeft + winW / 2f, winTop + winH), strokeWidth = 4f)
-    drawLine(Color.White, Offset(winLeft, winTop + winH * 0.55f), Offset(winLeft + winW, winTop + winH * 0.55f), strokeWidth = 4f)
-    // Soft pink sheer drapes
-    drawRoundRect(Color(0xFFF8BBD0).copy(alpha = 0.78f), Offset(winLeft - 8f, winTop + 12f), Size(18f, winH - 6f), CornerRadius(9f, 9f))
-    drawRoundRect(Color(0xFFF8BBD0).copy(alpha = 0.78f), Offset(winLeft + winW - 10f, winTop + 12f), Size(18f, winH - 6f), CornerRadius(9f, 9f))
+    drawRoundRect(Color(0xFFFFFBF5), Offset(winLeft, winTop), Size(winW, winH), CornerRadius(14f, 14f), style = Stroke(width = 6f))
+    drawLine(Color(0xFFFFFBF5), Offset(winLeft + winW / 2f, winTop), Offset(winLeft + winW / 2f, winTop + winH), strokeWidth = 4f)
+    drawLine(Color(0xFFFFFBF5), Offset(winLeft, winTop + winH * 0.55f), Offset(winLeft + winW, winTop + winH * 0.55f), strokeWidth = 4f)
+    // Soft sunlit cream-linen sheer drapes
+    drawRoundRect(BEDROOM_CURTAIN_COLOR.copy(alpha = 0.88f), Offset(winLeft - 8f, winTop + 10f), Size(18f, winH - 4f), CornerRadius(9f, 9f))
+    drawRoundRect(BEDROOM_CURTAIN_COLOR.copy(alpha = 0.88f), Offset(winLeft + winW - 10f, winTop + 10f), Size(18f, winH - 4f), CornerRadius(9f, 9f))
 
-    // 3. Wooden Nightstand & Glowing Bedside Table Lamp (Tap lamp to switch ON / OFF!)
-    val standLeft = w * 0.43f
-    val standW = w * 0.11f
-    val standH = h * 0.15f
-    val standTop = floorTop - standH
-    drawRoundRect(Color(0xFFA1887F), Offset(standLeft, standTop), Size(standW, standH), CornerRadius(6f, 6f))
-    drawRoundRect(Color(0xFF8D6E63), Offset(standLeft + 5f, standTop + 8f), Size(standW - 10f, standH * 0.42f), CornerRadius(4f, 4f))
-    drawCircle(Color(0xFFFFD54F), radius = 3.5f, center = Offset(standLeft + standW / 2f, standTop + standH * 0.29f))
-    // Bedside Lamp on Nightstand
-    val lampCenterX = standLeft + standW / 2f
-    if (isLampOn) {
-        drawCircle(Color(0xFFFFF59D).copy(alpha = 0.45f), radius = 34f, center = Offset(lampCenterX, standTop - 20f))
-    }
-    drawRoundRect(Color(0xFFFFCCBC), Offset(lampCenterX - 8f, standTop - 14f), Size(16f, 14f), CornerRadius(5f, 5f))
-    val bShade = Path().apply {
-        moveTo(lampCenterX - 12f, standTop - 34f)
-        lineTo(lampCenterX + 12f, standTop - 34f)
-        lineTo(lampCenterX + 18f, standTop - 14f)
-        lineTo(lampCenterX - 18f, standTop - 14f)
-        close()
-    }
-    drawPath(bShade, color = if (isLampOn) Color(0xFFFFF9C4) else Color(0xFFB0BEC5))
-    drawPath(bShade, color = Color(0xFFF48FB1), style = Stroke(width = 2.5f))
+    // (3. Hinoki Bedside Wardrobe + Washi Lamp & 4B. Patchwork Quilt are drawn by drawRoomHidingObjectForeground!)
 
-    // 4. Cozy Bedroom Bed with Carved Wooden Headboard, Pillows & Patchwork Quilt
-    val bedLeft = w * 0.56f
-    val bedW = w * 0.39f
-    val bedH = h * 0.25f
-    val bedTop = floorTop - bedH
+    // 4. Cozy Bedroom Bed Back Layer: Carved Wooden Headboard, Mattress & Plump Fluffed Pillows
+    // (The persistent Linen Patchwork Quilt Blanket is drawn by drawRoomHidingObjectForeground so Cutie Kat dives right under it!)
+    val bedSpot = computeRoomHidingSpotDp(HouseRoom.SUNNY_BEDROOM, w / density, h / density)
+    val bedLeft = bedSpot.objectLeftDp.dp.toPx()
+    val bedW = bedSpot.objectWidthDp.dp.toPx()
+    val bedH = bedSpot.objectHeightDp.dp.toPx()
+    val bedTop = bedSpot.objectTopDp.dp.toPx()
+    val bedBottom = bedSpot.objectBottomDp.dp.toPx()
     // Carved wooden headboard (right side) & footboard (left side)
-    drawRoundRect(Color(0xFF8D6E63), Offset(bedLeft + bedW - 18f, bedTop - 16f), Size(18f, bedH + 16f), CornerRadius(8f, 8f))
-    drawRoundRect(Color(0xFF8D6E63), Offset(bedLeft, bedTop + bedH * 0.32f), Size(14f, bedH * 0.68f), CornerRadius(6f, 6f))
-    // White mattress sheet
-    drawRoundRect(Color.White, Offset(bedLeft + 8f, bedTop + bedH * 0.34f), Size(bedW - 20f, bedH * 0.52f), CornerRadius(10f, 10f))
+    drawRoundRect(Color(0xFF8D6E63), Offset(bedLeft + bedW - 14.dp.toPx(), bedTop - 12.dp.toPx()), Size(14.dp.toPx(), bedH + 12.dp.toPx()), CornerRadius(6.dp.toPx(), 6.dp.toPx()))
+    drawRoundRect(Color(0xFF8D6E63), Offset(bedLeft, bedTop + bedH * 0.22f), Size(10.dp.toPx(), bedH * 0.78f), CornerRadius(5.dp.toPx(), 5.dp.toPx()))
+    // Crisp white mattress sheet
+    drawRoundRect(Color.White, Offset(bedLeft + 6.dp.toPx(), bedTop + bedH * 0.24f), Size(bedW - 16.dp.toPx(), bedH * 0.66f), CornerRadius(8.dp.toPx(), 8.dp.toPx()))
     // Plump bedroom pillows against headboard (fluffed up higher if decor tapped!)
-    val pillowPop = if (isDecorActive) -8f else 0f
-    drawRoundRect(Color(0xFFFFFBF5), Offset(bedLeft + bedW - 58f, bedTop + bedH * 0.16f + pillowPop), Size(42f, bedH * 0.24f), CornerRadius(12f, 12f))
-    drawRoundRect(Color(0xFFF8BBD0), Offset(bedLeft + bedW - 62f, bedTop + bedH * 0.16f + pillowPop), Size(42f, bedH * 0.24f), CornerRadius(12f, 12f), style = Stroke(width = 2.5f))
-    // Stitched quilted comforter blanket with patchwork diamond lines
-    val quiltLeft = bedLeft + 10f
-    val quiltTop = bedTop + bedH * 0.38f
-    val quiltW = bedW * 0.72f
-    val quiltH = bedH * 0.52f
-    drawRoundRect(Color(0xFFF48FB1), Offset(quiltLeft, quiltTop), Size(quiltW, quiltH), CornerRadius(12f, 12f))
-    for (q in 1..3) {
-        val qx = quiltLeft + quiltW * (q / 4f)
-        drawLine(Color.White.copy(alpha = 0.55f), Offset(qx, quiltTop + 4f), Offset(qx, quiltTop + quiltH - 4f), strokeWidth = 2.5f)
-    }
-    drawLine(Color.White.copy(alpha = 0.55f), Offset(quiltLeft + 6f, quiltTop + quiltH / 2f), Offset(quiltLeft + quiltW - 6f, quiltTop + quiltH / 2f), strokeWidth = 2.5f)
+    val pillowPop = if (isDecorActive) -7.dp.toPx() else 0f
+    drawRoundRect(Color(0xFFFFFBF5), Offset(bedLeft + bedW - 44.dp.toPx(), bedTop + bedH * 0.04f + pillowPop), Size(32.dp.toPx(), bedH * 0.26f), CornerRadius(9.dp.toPx(), 9.dp.toPx()))
+    drawRoundRect(CatCustomizationCatalog.deriveBedBorderColor(bedColor).copy(alpha = 0.65f), Offset(bedLeft + bedW - 47.dp.toPx(), bedTop + bedH * 0.04f + pillowPop), Size(32.dp.toPx(), bedH * 0.26f), CornerRadius(9.dp.toPx(), 9.dp.toPx()), style = Stroke(width = 2.dp.toPx()))
     // Wooden bed frame base
-    drawRect(Color(0xFF6D4C41), Offset(bedLeft + 6f, floorTop - 14f), Size(bedW - 14f, 10f))
+    drawRect(Color(0xFF6D4C41), Offset(bedLeft + 4.dp.toPx(), bedBottom - 8.dp.toPx()), Size(bedW - 10.dp.toPx(), 8.dp.toPx()))
 
     // 5. Baseboard + Herringbone Parquet Floor + Fluffy Cloud Faux-Fur Rug
     drawRect(Color.White, Offset(0f, floorTop - 14f), Size(w, 14f))
@@ -1121,37 +2650,29 @@ private fun DrawScope.drawGardenSunroomEnvironment(
     floorTop: Float,
     isLampOn: Boolean,
     isWindowNight: Boolean,
-    isDecorActive: Boolean
+    isDecorActive: Boolean,
+    weather: WorldWeather = WorldWeather.SUNNY_BREEZE,
+    idleTimeSec: Float = 0f
 ) {
-    // 1. Panoramic Glass Conservatory Windows (upper wall) + Exposed Brick lower wall texture
+    // 1. Panoramic Glass Kyoto Conservatory Windows (upper wall) + Warm Painted Brick lower wall
     val brickTop = floorTop * 0.62f
     val glassLeft = w * 0.30f
     val glassW = w * 0.64f
     val glassH = brickTop - h * 0.04f
-    drawRoundRect(
-        color = if (isWindowNight) Color(0xFF1A237E) else Color(0xFFB3E5FC),
-        topLeft = Offset(glassLeft, h * 0.04f),
-        size = Size(glassW, glassH),
-        cornerRadius = CornerRadius(14f, 14f)
+    drawGhibliWindowSkyAndJapaneseRoofs(
+        left = glassLeft,
+        top = h * 0.04f,
+        width = glassW,
+        height = glassH,
+        weather = weather,
+        isWindowNight = isWindowNight,
+        idleTimeSec = idleTimeSec
     )
-    // Outdoor garden bushes & sun/moon visible through glass conservatory
-    drawCircle(
-        color = if (isWindowNight) Color(0xFFFFF9C4) else Color(0xFFFFF59D),
-        radius = 20f,
-        center = Offset(glassLeft + glassW * 0.80f, h * 0.13f)
-    )
-    if (isWindowNight) {
-        drawCircle(Color(0xFF1A237E), radius = 15f, center = Offset(glassLeft + glassW * 0.76f, h * 0.11f))
-        drawCircle(Color.White, radius = 2.5f, center = Offset(glassLeft + glassW * 0.25f, h * 0.12f))
-        drawCircle(Color.White, radius = 3f, center = Offset(glassLeft + glassW * 0.52f, h * 0.10f))
-    }
-    drawOval(Color(0xFF81C784), Offset(glassLeft + 10f, brickTop - 42f), Size(glassW * 0.48f, 48f))
-    drawOval(Color(0xFF66BB6A), Offset(glassLeft + glassW * 0.38f, brickTop - 50f), Size(glassW * 0.58f, 56f))
     // Conservatory mullion bars
-    drawRoundRect(Color.White, Offset(glassLeft, h * 0.04f), Size(glassW, glassH), CornerRadius(14f, 14f), style = Stroke(width = 6f))
+    drawRoundRect(Color(0xFFFFFBF5), Offset(glassLeft, h * 0.04f), Size(glassW, glassH), CornerRadius(12f, 12f), style = Stroke(width = 6f))
     for (p in 1..3) {
         val gx = glassLeft + glassW * (p / 4f)
-        drawLine(Color.White, Offset(gx, h * 0.04f), Offset(gx, brickTop), strokeWidth = 5f)
+        drawLine(Color(0xFFFFFBF5), Offset(gx, h * 0.04f), Offset(gx, brickTop), strokeWidth = 5f)
     }
 
     // Exposed painted brick lower wall texture
@@ -1221,36 +2742,10 @@ private fun DrawScope.drawGardenSunroomEnvironment(
     }
     drawPath(lanternRoof, color = Color(0xFF37474F))
 
-    // 3. Wicker / Rattan Sunroom Bench with Botanical Seat Cushion
-    val benchLeft = w * 0.42f
-    val benchW = w * 0.34f
-    val benchH = h * 0.19f
-    val benchTop = floorTop - benchH
-    drawRoundRect(Color(0xFFC89D66), Offset(benchLeft, benchTop), Size(benchW, benchH * 0.65f), CornerRadius(12f, 12f), style = Stroke(width = 6f))
-    for (slat in 1..5) {
-        val sx = benchLeft + benchW * (slat / 6f)
-        drawLine(Color(0xFFC89D66), Offset(sx, benchTop), Offset(sx, benchTop + benchH * 0.65f), strokeWidth = 3.5f)
-    }
-    drawRoundRect(Color(0xFF81C784), Offset(benchLeft - 4f, benchTop + benchH * 0.52f), Size(benchW + 8f, benchH * 0.24f), CornerRadius(10f, 10f))
-    drawLine(Color(0xFFA67B48), Offset(benchLeft + 10f, benchTop + benchH * 0.72f), Offset(benchLeft + 10f, floorTop + 2f), strokeWidth = 6f, cap = StrokeCap.Round)
-    drawLine(Color(0xFFA67B48), Offset(benchLeft + benchW - 10f, benchTop + benchH * 0.72f), Offset(benchLeft + benchW - 10f, floorTop + 2f), strokeWidth = 6f, cap = StrokeCap.Round)
+    // (3. Wicker Sunroom Bench & 4. Lush Potted Monstera Plant are rendered by drawRoomHidingObjectForeground!)
 
-    // 4. Potted Monstera / Tropical Plant on the right floor (Blooms a tropical flower when tapped!)
-    val potCenterX = w * 0.87f
-    val potTopY = floorTop - 44f
-    // Leafy fronds
-    drawOval(Color(0xFF2E7D32), Offset(potCenterX - 36f, potTopY - 42f), Size(34f, 48f))
-    drawOval(Color(0xFF388E3C), Offset(potCenterX + 2f, potTopY - 46f), Size(34f, 50f))
-    drawOval(Color(0xFF4CAF50), Offset(potCenterX - 18f, potTopY - 56f), Size(36f, 54f))
-    if (isDecorActive) {
-        drawCircle(Color(0xFFFF80AB), radius = 12f, center = Offset(potCenterX, potTopY - 54f))
-        drawCircle(Color(0xFFFFF59D), radius = 5f, center = Offset(potCenterX, potTopY - 54f))
-    }
-    // Terracotta pot
-    drawRoundRect(Color(0xFFD87A56), Offset(potCenterX - 22f, potTopY), Size(44f, 44f), CornerRadius(8f, 8f))
-    drawRoundRect(Color(0xFFC86946), Offset(potCenterX - 26f, potTopY - 4f), Size(52f, 12f), CornerRadius(5f, 5f))
-
-    // 5. Square Terracotta Patio Tile Floor with Mortar Grout Grid + Woven Bamboo Jute Mat
+    // 4. Square Terracotta Patio Tile Floor with Mortar Grout Grid + Woven Bamboo Jute Mat
+    // (The persistent Lush Potted Monstera Plant is drawn by drawRoomHidingObjectForeground so Cutie Kat can hide behind its leaves!)
     drawRect(room.floorColor, Offset(0f, floorTop), Size(w, h - floorTop))
     val floorH = h - floorTop
     for (r in 1..4) {
@@ -1281,9 +2776,20 @@ private fun DrawScope.drawRoyalPalaceEnvironment(
     floorTop: Float,
     isLampOn: Boolean,
     isWindowNight: Boolean,
-    isDecorActive: Boolean
+    isDecorActive: Boolean,
+    weather: WorldWeather = WorldWeather.SUNNY_BREEZE,
+    idleTimeSec: Float = 0f
 ) {
-    // 1. Regal Damask Diamond Wallpaper Texture + Golden Crown Molding
+    // 1. Hand-painted Ghibli pastel-lavender salon gradient + Regal Damask Diamond Wallpaper Texture
+    drawRect(
+        brush = Brush.verticalGradient(
+            listOf(Color(0xFFF6EEFA), Color(0xFFE7D8F0)),
+            startY = 0f,
+            endY = floorTop
+        ),
+        topLeft = Offset.Zero,
+        size = Size(w, floorTop)
+    )
     val dCols = 8
     val dRows = 4
     for (r in 0..dRows) {
@@ -1297,14 +2803,14 @@ private fun DrawScope.drawRoyalPalaceEnvironment(
                 lineTo(cx - 8f, cy)
                 close()
             }
-            drawPath(diamond, color = room.trimColor.copy(alpha = 0.28f), style = Stroke(width = 2f))
+            drawPath(diamond, color = room.trimColor.copy(alpha = 0.25f), style = Stroke(width = 2f))
         }
     }
 
-    // 2. Fluted Marble Palace Columns on Left-Center & Right with Golden Capitals
+    // 2. Upper Fluted Marble Palace Columns on Left-Center & Right with Golden Capitals
     val pillarXs = listOf(w * 0.33f, w * 0.89f)
     pillarXs.forEach { px ->
-        drawRect(Color(0xFFF5F5F5), Offset(px - 14f, 0f), Size(28f, floorTop))
+        drawRect(Color(0xFFF5F1EB), Offset(px - 14f, 0f), Size(28f, floorTop))
         drawLine(Color(0xFFD1C4E9), Offset(px - 6f, 14f), Offset(px - 6f, floorTop - 16f), strokeWidth = 2.5f)
         drawLine(Color(0xFFD1C4E9), Offset(px + 6f, 14f), Offset(px + 6f, floorTop - 16f), strokeWidth = 2.5f)
         drawRoundRect(Color(0xFFFFD54F), Offset(px - 20f, 0f), Size(40f, 14f), CornerRadius(6f, 6f))
@@ -1328,64 +2834,26 @@ private fun DrawScope.drawRoyalPalaceEnvironment(
         drawCircle(Color(0xFFE1BEE7), radius = 4f, center = Offset(candleX, h * 0.15f))
     }
 
-    // 4. Gothic Arched Palace Window with Golden Tracery (Tap to toggle Day / Night!)
+    // 4. Gothic Arched Palace Window with Ghibli Japanese Cat-City Sky & Golden Tracery!
     val winLeft = w * 0.66f
     val winTop = h * 0.07f
     val winW = w * 0.18f
     val winH = h * 0.27f
-    drawRoundRect(
-        color = if (isWindowNight) Color(0xFF1A237E) else Color(0xFF5E35B1),
-        topLeft = Offset(winLeft, winTop),
-        size = Size(winW, winH),
-        cornerRadius = CornerRadius(winW / 2f, winW / 2f)
+    drawGhibliWindowSkyAndJapaneseRoofs(
+        left = winLeft,
+        top = winTop,
+        width = winW,
+        height = winH,
+        weather = weather,
+        isWindowNight = isWindowNight,
+        idleTimeSec = idleTimeSec
     )
-    drawCircle(Color(0xFFFFF59D), radius = 14f, center = Offset(winLeft + winW * 0.65f, winTop + winH * 0.30f))
-    if (isWindowNight) {
-        drawCircle(Color(0xFF1A237E), radius = 10f, center = Offset(winLeft + winW * 0.59f, winTop + winH * 0.26f))
-        drawCircle(Color.White, radius = 2.5f, center = Offset(winLeft + winW * 0.28f, winTop + winH * 0.25f))
-    }
-    drawRoundRect(Color(0xFFFFD54F), Offset(winLeft, winTop), Size(winW, winH), CornerRadius(winW / 2f, winW / 2f), style = Stroke(width = 6f))
+    drawRoundRect(Color(0xFFFFD54F), Offset(winLeft, winTop), Size(winW, winH), CornerRadius(14f, 14f), style = Stroke(width = 6f))
     drawLine(Color(0xFFFFD54F), Offset(winLeft + winW / 2f, winTop), Offset(winLeft + winW / 2f, winTop + winH), strokeWidth = 4f)
     drawLine(Color(0xFFFFD54F), Offset(winLeft, winTop + winH * 0.55f), Offset(winLeft + winW, winTop + winH * 0.55f), strokeWidth = 4f)
 
-    // 5. Royal Velvet Throne / Chaise Lounge with Golden Frame, Diamond Tufting & Crown Crest
-    val throneLeft = w * 0.41f
-    val throneW = w * 0.34f
-    val throneH = h * 0.24f
-    val throneTop = floorTop - throneH
-    // Golden carved backrest frame
-    drawRoundRect(Color(0xFFFFB300), Offset(throneLeft, throneTop), Size(throneW, throneH * 0.85f), CornerRadius(24f, 24f))
-    drawRoundRect(Color(0xFF8E24AA), Offset(throneLeft + 6f, throneTop + 6f), Size(throneW - 12f, throneH * 0.75f), CornerRadius(20f, 20f))
-    // Golden tufting buttons on velvet backrest
-    for (b in 1..3) {
-        val bx = throneLeft + throneW * (b / 4f)
-        drawCircle(Color(0xFFFFD54F), radius = 3.5f, center = Offset(bx, throneTop + throneH * 0.32f))
-        drawCircle(Color(0xFFFFD54F), radius = 3.5f, center = Offset(bx, throneTop + throneH * 0.52f))
-    }
-    // Royal Crown Emblem atop the throne (glows with ruby & emerald jewels when tapped!)
-    val crownX = throneLeft + throneW / 2f
-    val crownPath = Path().apply {
-        moveTo(crownX - 16f, throneTop + 2f)
-        lineTo(crownX - 20f, throneTop - 14f)
-        lineTo(crownX - 8f, throneTop - 6f)
-        lineTo(crownX, throneTop - 18f)
-        lineTo(crownX + 8f, throneTop - 6f)
-        lineTo(crownX + 20f, throneTop - 14f)
-        lineTo(crownX + 16f, throneTop + 2f)
-        close()
-    }
-    drawPath(crownPath, color = Color(0xFFFFD54F))
-    if (isDecorActive) {
-        drawCircle(Color(0xFFFF1744), radius = 4.5f, center = Offset(crownX, throneTop - 18f))
-        drawCircle(Color(0xFF00E676), radius = 3.5f, center = Offset(crownX - 18f, throneTop - 14f))
-        drawCircle(Color(0xFF00E676), radius = 3.5f, center = Offset(crownX + 18f, throneTop - 14f))
-    }
-    // Plush velvet seat cushion & golden legs
-    drawRoundRect(Color(0xFFAB47BC), Offset(throneLeft - 4f, throneTop + throneH * 0.58f), Size(throneW + 8f, throneH * 0.30f), CornerRadius(12f, 12f))
-    drawLine(Color(0xFFFFB300), Offset(throneLeft + 8f, floorTop - 14f), Offset(throneLeft + 8f, floorTop + 4f), strokeWidth = 6f, cap = StrokeCap.Round)
-    drawLine(Color(0xFFFFB300), Offset(throneLeft + throneW - 8f, floorTop - 14f), Offset(throneLeft + throneW - 8f, floorTop + 4f), strokeWidth = 6f, cap = StrokeCap.Round)
-
-    // 6. Checkered Marble Palace Floor + Royal Velvet Carpet Runner with Golden Corner Tassels
+    // 5. Checkered Marble Palace Floor + Royal Velvet Carpet Runner with Golden Corner Tassels
+    // (The persistent Royal Velvet Throne is drawn by drawRoomHidingObjectForeground so Cutie Kat can hide behind it!)
     drawRect(Color(0xFFFFD54F), Offset(0f, floorTop - 10f), Size(w, 10f))
     drawRect(room.floorColor, Offset(0f, floorTop), Size(w, h - floorTop))
     val floorH = h - floorTop
@@ -1419,6 +2887,235 @@ private fun DrawScope.drawRoyalPalaceEnvironment(
 }
 
 /**
+ * Draws the Outdoor Catio Environment:
+ * - Sunny outdoor sky with drifting clouds & sun (or starry night sky with crescent moon)
+ * - Distant rolling garden hills & cedar wood outdoor safety wire-mesh cage frame
+ * - Center hanging solar patio lantern & fairy string lights
+ * - Interactive cat grass planter with fluttering butterflies
+ * - Lush green lawn & cedar deck patio floor with woven sisal play rug
+ */
+private fun DrawScope.drawOutdoorCatioEnvironment(
+    room: HouseRoom,
+    w: Float,
+    h: Float,
+    floorTop: Float,
+    isLampOn: Boolean,
+    isWindowNight: Boolean,
+    isDecorActive: Boolean,
+    idleTimeSec: Float,
+    weather: WorldWeather = WorldWeather.SUNNY_BREEZE
+) {
+    val catio = computeCatioLayoutDp(w / density, h / density)
+    val tubeTopPx = catio.tubeTopYDp.dp.toPx()
+    val effectiveNight = isWindowNight || weather == WorldWeather.FULL_MOON
+
+    // 1. Hand-painted Studio Ghibli watercolor outdoor sky gradient
+    val skyColors = when {
+        effectiveNight -> listOf(Color(0xFF101C36), Color(0xFF21345C), Color(0xFF3E517D))
+        weather == WorldWeather.GENTLE_RAIN -> listOf(Color(0xFF7B93A4), Color(0xFFA7BDC9), Color(0xFFDCE7EB))
+        weather == WorldWeather.GOLDEN_HOUR -> listOf(Color(0xFFE78E68), Color(0xFFF6BD88), Color(0xFFFEE8BC))
+        else -> listOf(Color(0xFF6BB7E0), Color(0xFFA8DFF4), Color(0xFFF3F4DF))
+    }
+    val skyColor = skyColors[0]
+    drawRect(
+        brush = Brush.verticalGradient(skyColors, startY = 0f, endY = floorTop),
+        topLeft = Offset.Zero,
+        size = Size(w, floorTop)
+    )
+
+    val skyFeatureY = minOf(h * 0.08f, (tubeTopPx * 0.48f).coerceAtLeast(18.dp.toPx()))
+
+    if (effectiveNight) {
+        // Moon & Twinkling Stars above the overhead pipe
+        val moonX = w * 0.66f
+        val moonR = 12.dp.toPx()
+        drawCircle(Color(0xFFFFF8D6).copy(alpha = 0.25f), radius = moonR * 1.9f, center = Offset(moonX, skyFeatureY))
+        drawCircle(Color(0xFFFFF9C4), radius = moonR, center = Offset(moonX, skyFeatureY))
+        if (weather != WorldWeather.FULL_MOON) {
+            drawCircle(skyColor, radius = moonR * 0.8f, center = Offset(moonX - moonR * 0.35f, skyFeatureY - moonR * 0.25f))
+        }
+        val stars = listOf(
+            Offset(w * 0.12f, skyFeatureY * 0.85f),
+            Offset(w * 0.28f, skyFeatureY * 1.15f),
+            Offset(w * 0.42f, skyFeatureY * 0.65f),
+            Offset(w * 0.78f, skyFeatureY * 0.90f),
+            Offset(w * 0.88f, skyFeatureY * 1.25f),
+            Offset(w * 0.35f, skyFeatureY * 1.35f)
+        )
+        stars.forEachIndexed { i, s ->
+            val twinkle = (0.5f + 0.5f * sin(idleTimeSec * 3f + i)).coerceIn(0.2f, 1f)
+            drawCircle(Color.White.copy(alpha = twinkle), radius = 1.6.dp.toPx(), center = s)
+        }
+    } else {
+        // Daytime Sun & Fluffy Painted Ghibli Clouds above the overhead pipe
+        val sunX = w * 0.66f
+        drawCircle(Color(0xFFFFEE58).copy(alpha = 0.35f), radius = 20.dp.toPx(), center = Offset(sunX, skyFeatureY))
+        drawCircle(Color(0xFFFFD54F), radius = 13.dp.toPx(), center = Offset(sunX, skyFeatureY))
+
+        // Puffy outdoor clouds
+        val cloudOffsets = listOf(
+            Offset(w * 0.15f + (idleTimeSec * 4.dp.toPx()) % (w * 1.2f) - w * 0.1f, skyFeatureY * 0.75f),
+            Offset(w * 0.52f + (idleTimeSec * 2.5.dp.toPx()) % (w * 1.2f) - w * 0.1f, skyFeatureY * 1.05f)
+        )
+        cloudOffsets.forEach { pos ->
+            drawCircle(Color(0xFFFCFBF5).copy(alpha = 0.82f), radius = 10.dp.toPx(), center = Offset(pos.x, pos.y))
+            drawCircle(Color(0xFFFCFBF5).copy(alpha = 0.86f), radius = 13.dp.toPx(), center = Offset(pos.x + 11.dp.toPx(), pos.y - 2.5.dp.toPx()))
+            drawCircle(Color(0xFFFCFBF5).copy(alpha = 0.80f), radius = 10.dp.toPx(), center = Offset(pos.x + 22.dp.toPx(), pos.y))
+            drawRoundRect(
+                Color(0xFFFCFBF5).copy(alpha = 0.80f),
+                Offset(pos.x - 2.dp.toPx(), pos.y + 2.dp.toPx()),
+                Size(26.dp.toPx(), 9.dp.toPx()),
+                CornerRadius(4.5.dp.toPx(), 4.5.dp.toPx())
+            )
+        }
+    }
+
+    // 2. Rolling misty Japanese hillsides & distant Cat-City curved tiled rooftops behind the catio!
+    val hillPath = Path().apply {
+        moveTo(0f, floorTop * 0.78f)
+        quadraticTo(w * 0.25f, floorTop * 0.65f, w * 0.55f, floorTop * 0.75f)
+        quadraticTo(w * 0.80f, floorTop * 0.82f, w, floorTop * 0.70f)
+        lineTo(w, floorTop)
+        lineTo(0f, floorTop)
+        close()
+    }
+    drawPath(hillPath, color = if (effectiveNight) Color(0xFF213647) else Color(0xFF7CA67B).copy(alpha = 0.82f))
+    // Distant silhouetted Japanese tiled roof ridge peeking over the garden hill
+    val distRoofColor = if (effectiveNight) Color(0xFF172235) else Color(0xFF54636E).copy(alpha = 0.60f)
+    val dRoof = Path().apply {
+        moveTo(w * 0.34f, floorTop * 0.88f)
+        lineTo(w * 0.36f, floorTop * 0.81f)
+        quadraticTo(w * 0.44f, floorTop * 0.77f, w * 0.52f, floorTop * 0.81f)
+        lineTo(w * 0.54f, floorTop * 0.88f)
+        close()
+    }
+    drawPath(dRoof, color = distRoofColor)
+
+    // 3. Catio Enclosure Wire Mesh & Timber Frame
+    val meshStep = 15.dp.toPx()
+    var mx = 0f
+    while (mx <= w) {
+        drawLine(Color.White.copy(alpha = 0.25f), Offset(mx, 0f), Offset(mx, floorTop), strokeWidth = 0.8.dp.toPx())
+        mx += meshStep
+    }
+    var my = 0f
+    while (my <= floorTop) {
+        drawLine(Color.White.copy(alpha = 0.25f), Offset(0f, my), Offset(w, my), strokeWidth = 0.8.dp.toPx())
+        my += meshStep
+    }
+
+    // Cedar wood frame beams
+    val cedarWood = room.trimColor
+    val cedarDark = Color(0xFF5D4037)
+    val beamH = 8.dp.toPx()
+    val postW = 7.dp.toPx()
+    drawRect(cedarWood, Offset(0f, 0f), Size(w, beamH))
+    drawRect(cedarDark, Offset(0f, beamH - 1.5.dp.toPx()), Size(w, 1.5.dp.toPx()))
+    drawRect(cedarWood, Offset(0f, 0f), Size(postW, floorTop))
+    drawRect(cedarWood, Offset(w - postW, 0f), Size(postW, floorTop))
+
+    // Climbing ivy vines on posts
+    for (i in 0..5) {
+        val vy = 22.dp.toPx() + i * 32.dp.toPx()
+        if (vy < floorTop - 12.dp.toPx()) {
+            drawCircle(Color(0xFF4CAF50), radius = 4.dp.toPx(), center = Offset(postW + (i % 2) * 3.dp.toPx(), vy))
+            drawCircle(Color(0xFF388E3C), radius = 3.5.dp.toPx(), center = Offset(w - postW - (i % 2) * 3.dp.toPx(), vy + 8.dp.toPx()))
+        }
+    }
+
+    // 4. Center Overhead Solar Patio Lantern & Fairy String Lights (positioned strictly above tubeTopPx!)
+    val lanternX = w * 0.50f
+    val lanternHangerY = beamH
+    val lanternBottomY = minOf(h * 0.11f, (tubeTopPx - 8.dp.toPx()).coerceAtLeast(beamH + 18.dp.toPx()))
+    val lanternBoxH = (lanternBottomY - lanternHangerY - 6.dp.toPx()).coerceIn(10.dp.toPx(), 16.dp.toPx())
+    val lanternBoxW = 16.dp.toPx()
+
+    // Fairy light string across top beam
+    for (f in 1..9) {
+        val fx = w * (f / 10f)
+        val fy = beamH + 2.dp.toPx() + sin(f * 0.8f) * 3.dp.toPx()
+        val bulbColor = if (isLampOn) Color(0xFFFFF59D) else Color(0xFFB0BEC5)
+        drawCircle(bulbColor, radius = 2.2.dp.toPx(), center = Offset(fx, fy))
+        if (isLampOn) {
+            drawCircle(Color(0xFFFFD54F).copy(alpha = 0.35f), radius = 4.5.dp.toPx(), center = Offset(fx, fy))
+        }
+    }
+
+    // Solar Lantern
+    val lanternTopY = lanternBottomY - lanternBoxH
+    drawLine(cedarDark, Offset(lanternX, lanternHangerY), Offset(lanternX, lanternTopY), strokeWidth = 1.6.dp.toPx())
+    if (isLampOn) {
+        drawCircle(Color(0xFFFFF59D).copy(alpha = 0.42f), radius = 20.dp.toPx(), center = Offset(lanternX, lanternTopY + lanternBoxH * 0.5f))
+    }
+    drawRoundRect(
+        color = Color(0xFF37474F),
+        topLeft = Offset(lanternX - lanternBoxW / 2f, lanternTopY),
+        size = Size(lanternBoxW, lanternBoxH),
+        cornerRadius = CornerRadius(3.5.dp.toPx(), 3.5.dp.toPx()),
+        style = Stroke(width = 1.8.dp.toPx())
+    )
+    drawRoundRect(
+        color = if (isLampOn) Color(0xFFFFF9C4) else Color(0xFFCFD8DC),
+        topLeft = Offset(lanternX - lanternBoxW / 2f + 2.dp.toPx(), lanternTopY + 2.dp.toPx()),
+        size = Size(lanternBoxW - 4.dp.toPx(), lanternBoxH - 4.dp.toPx()),
+        cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx())
+    )
+    val lanternCap = Path().apply {
+        moveTo(lanternX - lanternBoxW * 0.65f, lanternTopY)
+        lineTo(lanternX, lanternTopY - 5.dp.toPx())
+        lineTo(lanternX + lanternBoxW * 0.65f, lanternTopY)
+        close()
+    }
+    drawPath(lanternCap, color = Color(0xFF263238))
+
+    // 5. Lush Lawn Grass & Cedar Patio Decking Floor
+    drawRect(room.floorColor, Offset(0f, floorTop), Size(w, h - floorTop))
+    val floorH = h - floorTop
+
+    val deckLeft = w * 0.12f
+    val deckW = w * 0.76f
+    drawRoundRect(Color(0xFFC49A6C), Offset(deckLeft, floorTop + 4.dp.toPx()), Size(deckW, floorH - 8.dp.toPx()), CornerRadius(6.dp.toPx(), 6.dp.toPx()))
+    val plankStep = floorH / 5f
+    for (p in 1..4) {
+        val py = floorTop + 4.dp.toPx() + p * plankStep
+        drawLine(Color(0xFF8D6E63), Offset(deckLeft, py), Offset(deckLeft + deckW, py), strokeWidth = 1.6.dp.toPx())
+    }
+
+    // Play mat / jute rug in center
+    val rugLeft = w * 0.28f
+    val rugTop = floorTop + floorH * 0.20f
+    val rugW = w * 0.44f
+    val rugH = floorH * 0.60f
+    drawRoundRect(room.rugColor, Offset(rugLeft, rugTop), Size(rugW, rugH), CornerRadius(10.dp.toPx(), 10.dp.toPx()))
+    drawRoundRect(Color(0xFFB58E52), Offset(rugLeft, rugTop), Size(rugW, rugH), CornerRadius(10.dp.toPx(), 10.dp.toPx()), style = Stroke(width = 2.2.dp.toPx()))
+    for (sw in 1..4) {
+        val sy = rugTop + rugH * (sw / 5f)
+        drawLine(Color.White.copy(alpha = 0.35f), Offset(rugLeft + 6.dp.toPx(), sy), Offset(rugLeft + rugW - 6.dp.toPx(), sy), strokeWidth = 1.4.dp.toPx())
+    }
+
+    // 6. Dark Cozy Interior Back Wall of the Persistent Cedar Outdoor Cat Shelter
+    // (The Cedar Shelter front wall, open arched doorway & Roof Cat Grass Planter are rendered by drawRoomHidingObjectForeground!)
+    val shelterSpot = computeRoomHidingSpotDp(HouseRoom.OUTDOOR_CATIO, w / density, h / density)
+    val shelterLeft = shelterSpot.objectLeftDp.dp.toPx()
+    val shelterTop = shelterSpot.objectTopDp.dp.toPx() + 16.dp.toPx()
+    val shelterW = shelterSpot.objectWidthDp.dp.toPx()
+    val shelterH = (shelterSpot.objectBottomDp.dp.toPx() - shelterTop).coerceAtLeast(48.dp.toPx())
+    drawRoundRect(
+        color = Color(0xFF2B1B17),
+        topLeft = Offset(shelterLeft + 2.dp.toPx(), shelterTop + 2.dp.toPx()),
+        size = Size(shelterW - 4.dp.toPx(), shelterH - 2.dp.toPx()),
+        cornerRadius = CornerRadius(5.dp.toPx(), 5.dp.toPx())
+    )
+    // Soft warm straw floor inside the outdoor shelter visible through the open doorway
+    drawRoundRect(
+        color = Color(0xFF5D4037),
+        topLeft = Offset(shelterLeft + 4.dp.toPx(), shelterTop + shelterH - 10.dp.toPx()),
+        size = Size(shelterW - 8.dp.toPx(), 8.dp.toPx()),
+        cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx())
+    )
+}
+
+/**
  * Draws a realistic Multi-Tier Cat Tree on the left side of the house room:
  * - Plush base board
  * - Sisal rope scratching posts with diagonal rope texture
@@ -1442,89 +3139,404 @@ private fun DrawScope.drawMultiTierCatTree(
     val sisalRopeLine = Color(0xFFB58E52)
 
     // 1. Main tall sisal scratching post
-    val postLeft = treeCenterX - 18f
-    val postWidth = 36f
+    val postWidth = 24.dp.toPx()
+    val postLeft = treeCenterX - postWidth / 2f
     drawRoundRect(
         color = sisalColor,
         topLeft = Offset(postLeft, topPlatformY),
         size = Size(postWidth, baseBottomY - topPlatformY),
-        cornerRadius = CornerRadius(8f, 8f)
+        cornerRadius = CornerRadius(5.dp.toPx(), 5.dp.toPx())
     )
     // Horizontal/diagonal sisal rope texture lines
-    var ry = topPlatformY + 12f
-    while (ry < baseBottomY - 12f) {
+    var ry = topPlatformY + 8.dp.toPx()
+    while (ry < baseBottomY - 8.dp.toPx()) {
         drawLine(
             color = sisalRopeLine,
-            start = Offset(postLeft + 2f, ry),
-            end = Offset(postLeft + postWidth - 2f, ry + 5f),
-            strokeWidth = 3f
+            start = Offset(postLeft + 1.5.dp.toPx(), ry),
+            end = Offset(postLeft + postWidth - 1.5.dp.toPx(), ry + 3.dp.toPx()),
+            strokeWidth = 1.8.dp.toPx()
         )
-        ry += 11f
+        ry += 7.dp.toPx()
     }
 
     // 2. Plush Base Platform
+    val baseW = minOf(w * 0.32f, 108.dp.toPx())
+    val baseH = 16.dp.toPx()
     drawRoundRect(
         color = propColor,
-        topLeft = Offset(treeCenterX - 68f, baseBottomY - 22f),
-        size = Size(136f, 26f),
-        cornerRadius = CornerRadius(12f, 12f)
+        topLeft = Offset(treeCenterX - baseW / 2f, baseBottomY - baseH + 2.dp.toPx()),
+        size = Size(baseW, baseH),
+        cornerRadius = CornerRadius(8.dp.toPx(), 8.dp.toPx())
     )
 
     // 3. Mid-Tier Stepping Perch
+    val midW = minOf(w * 0.26f, 92.dp.toPx())
+    val midH = 14.dp.toPx()
     drawRoundRect(
         color = propColor,
-        topLeft = Offset(treeCenterX - 52f, midPlatformY),
-        size = Size(112f, 22f),
-        cornerRadius = CornerRadius(11f, 11f)
+        topLeft = Offset(treeCenterX - midW / 2f, midPlatformY),
+        size = Size(midW, midH),
+        cornerRadius = CornerRadius(7.dp.toPx(), 7.dp.toPx())
     )
 
     // 4. Top Lookout Cozy Bed Perch with raised rim
+    val topW = minOf(w * 0.30f, 100.dp.toPx())
+    val topH = 20.dp.toPx()
     drawRoundRect(
         color = propColor,
-        topLeft = Offset(treeCenterX - 62f, topPlatformY - 16f),
-        size = Size(124f, 30f),
-        cornerRadius = CornerRadius(14f, 14f)
+        topLeft = Offset(treeCenterX - topW / 2f, topPlatformY - 10.dp.toPx()),
+        size = Size(topW, topH),
+        cornerRadius = CornerRadius(9.dp.toPx(), 9.dp.toPx())
     )
     drawRoundRect(
         color = Color.White.copy(alpha = 0.45f),
-        topLeft = Offset(treeCenterX - 52f, topPlatformY - 10f),
-        size = Size(104f, 14f),
-        cornerRadius = CornerRadius(8f, 8f)
+        topLeft = Offset(treeCenterX - topW * 0.42f, topPlatformY - 6.dp.toPx()),
+        size = Size(topW * 0.84f, 9.dp.toPx()),
+        cornerRadius = CornerRadius(5.dp.toPx(), 5.dp.toPx())
     )
 
     // 5. Dangling Yarn Pom-Pom Toy hanging from top platform
-    val stringStart = Offset(treeCenterX + 52f, topPlatformY + 12f)
-    val pomCenter = Offset(treeCenterX + 56f + pomSwing, topPlatformY + 72f)
+    val stringStart = Offset(treeCenterX + topW * 0.40f, topPlatformY + 8.dp.toPx())
+    val pomCenter = Offset(treeCenterX + topW * 0.43f + pomSwing, topPlatformY + 46.dp.toPx())
     drawLine(
         color = Color(0xFF5D4037),
         start = stringStart,
         end = pomCenter,
-        strokeWidth = 3f
+        strokeWidth = 2.dp.toPx()
     )
     drawCircle(
         color = propColor,
-        radius = 15f,
+        radius = 9.5.dp.toPx(),
         center = pomCenter
     )
     drawCircle(
         color = Color.White.copy(alpha = 0.5f),
-        radius = 9f,
+        radius = 5.5.dp.toPx(),
         center = pomCenter,
-        style = Stroke(width = 2.5f)
+        style = Stroke(width = 1.6.dp.toPx())
     )
 
     // Scratch effects aligned right where the cat's claws meet the sisal post!
     if (showScratchMarks) {
-        val sparkY = midPlatformY + 26f + sin(scratchProgress * PI.toFloat() * 14f) * 16f
+        val sparkY = midPlatformY + 18.dp.toPx() + sin(scratchProgress * PI.toFloat() * 14f) * 10.dp.toPx()
         for (i in 0..2) {
             drawLine(
                 color = Color(0xFFFFF59D),
-                start = Offset(treeCenterX + 18f, sparkY + i * 10f),
-                end = Offset(treeCenterX + 36f, sparkY + i * 10f - 8f),
-                strokeWidth = 4f,
+                start = Offset(treeCenterX + 12.dp.toPx(), sparkY + i * 6.dp.toPx()),
+                end = Offset(treeCenterX + 24.dp.toPx(), sparkY + i * 6.dp.toPx() - 5.dp.toPx()),
+                strokeWidth = 2.6.dp.toPx(),
                 cap = StrokeCap.Round
             )
         }
+    }
+}
+
+/**
+ * Draws the Outdoor Catio playground elements:
+ * - Left side: Fully dark-brown natural tree like trees we see in winter, constructed of thick dark-brown lines,
+ *   with bare winter branches (strictly NO snow), sisal scratching wrap, and sturdy climbing shelves nestled in the branches.
+ * - Right side: Matching dark-brown winter tree and tower supporting the tube catwalk and dangling toy.
+ * - Big Overhead Catio Navigation Pipe/Tube: Resized around the full 150.dp cat (148.dp inner clearance + 12.dp wooden slats)
+ *   so every cat type including Lucy fits naturally without shrinking or clipping.
+ */
+private fun DrawScope.drawOutdoorCatioTowersAndTube(
+    w: Float,
+    h: Float,
+    floorTop: Float,
+    propColor: Color,
+    pomSwing: Float,
+    showScratchMarks: Boolean,
+    scratchProgress: Float
+) {
+    val catio = computeCatioLayoutDp(w / density, h / density)
+    val leftCenterX = catio.leftCenterXDp.dp.toPx()
+    val rightCenterX = catio.rightCenterXDp.dp.toPx()
+    val baseY = catio.catFloorPawsYDp.dp.toPx()
+    val topShelfY = catio.topShelfYDp.dp.toPx()
+    val midShelfY = catio.midShelfYDp.dp.toPx()
+    val lowShelfY = catio.lowShelfYDp.dp.toPx()
+    val towerWidth = catio.towerShelfWidthDp.dp.toPx()
+
+    // Dark-brown timber and winter bark colors (no snow allowed!)
+    val treeDarkBrown = Color(0xFF3E2723)
+    val treeDeepBrown = Color(0xFF2C1B18)
+    val branchBrown = Color(0xFF4E342E)
+    val woodBase = Color(0xFFC49A6C)
+    val woodHighlight = Color(0xFFE2C49B)
+    val sisalColor = Color(0xFFD7B377)
+    val sisalLine = Color(0xFFB58E52)
+
+    // =========================================================================
+    // 1. LEFT SIDE: FULLY DARK-BROWN WINTER TREE (Made of thick dark-brown lines)
+    // =========================================================================
+
+    // Spreading root base anchoring into the lawn
+    drawLine(treeDeepBrown, Offset(leftCenterX, baseY - 10.dp.toPx()), Offset(leftCenterX - 28.dp.toPx(), baseY + 4.dp.toPx()), strokeWidth = 10.dp.toPx(), cap = StrokeCap.Round)
+    drawLine(treeDarkBrown, Offset(leftCenterX, baseY - 10.dp.toPx()), Offset(leftCenterX + 24.dp.toPx(), baseY + 4.dp.toPx()), strokeWidth = 9.dp.toPx(), cap = StrokeCap.Round)
+    drawLine(treeDeepBrown, Offset(leftCenterX, baseY - 10.dp.toPx()), Offset(leftCenterX - 4.dp.toPx(), baseY + 5.dp.toPx()), strokeWidth = 12.dp.toPx(), cap = StrokeCap.Round)
+
+    // Main Trunk (Thick dark-brown lines)
+    drawLine(treeDeepBrown, Offset(leftCenterX, baseY - 10.dp.toPx()), Offset(leftCenterX - 4.dp.toPx(), midShelfY + 16.dp.toPx()), strokeWidth = 18.dp.toPx(), cap = StrokeCap.Round)
+    drawLine(treeDarkBrown, Offset(leftCenterX - 4.dp.toPx(), midShelfY + 16.dp.toPx()), Offset(leftCenterX - 2.dp.toPx(), midShelfY - 12.dp.toPx()), strokeWidth = 15.dp.toPx(), cap = StrokeCap.Round)
+
+    // Sisal scratching post wrap on the lower trunk of the winter tree
+    val sisalTop = lowShelfY + 8.dp.toPx()
+    val sisalBottom = baseY - 8.dp.toPx()
+    val sisalW = 20.dp.toPx()
+    if (sisalBottom > sisalTop + 10.dp.toPx()) {
+        drawRoundRect(sisalColor, Offset(leftCenterX - sisalW / 2f, sisalTop), Size(sisalW, sisalBottom - sisalTop), CornerRadius(5.dp.toPx(), 5.dp.toPx()))
+        var sRopeY = sisalTop + 5.dp.toPx()
+        while (sRopeY < sisalBottom - 4.dp.toPx()) {
+            drawLine(sisalLine, Offset(leftCenterX - sisalW / 2f + 1.5.dp.toPx(), sRopeY), Offset(leftCenterX + sisalW / 2f - 1.5.dp.toPx(), sRopeY + 2.5.dp.toPx()), strokeWidth = 1.6.dp.toPx())
+            sRopeY += 5.5.dp.toPx()
+        }
+    }
+
+    // Bare Winter Branches (Thick dark-brown lines branching naturally, NO snow)
+    // Branch 1: Leftward low limb
+    drawLine(treeDarkBrown, Offset(leftCenterX - 3.dp.toPx(), lowShelfY + 14.dp.toPx()), Offset(leftCenterX - 32.dp.toPx(), lowShelfY - 6.dp.toPx()), strokeWidth = 9.5.dp.toPx(), cap = StrokeCap.Round)
+    drawLine(branchBrown, Offset(leftCenterX - 32.dp.toPx(), lowShelfY - 6.dp.toPx()), Offset(leftCenterX - 44.dp.toPx(), lowShelfY - 22.dp.toPx()), strokeWidth = 6.dp.toPx(), cap = StrokeCap.Round)
+    drawLine(branchBrown, Offset(leftCenterX - 32.dp.toPx(), lowShelfY - 6.dp.toPx()), Offset(leftCenterX - 30.dp.toPx(), lowShelfY - 30.dp.toPx()), strokeWidth = 5.dp.toPx(), cap = StrokeCap.Round)
+
+    // Branch 2: Mid-height fork branching left & upward
+    drawLine(treeDarkBrown, Offset(leftCenterX - 2.dp.toPx(), midShelfY - 12.dp.toPx()), Offset(leftCenterX - 28.dp.toPx(), midShelfY - 42.dp.toPx()), strokeWidth = 11.dp.toPx(), cap = StrokeCap.Round)
+    drawLine(branchBrown, Offset(leftCenterX - 28.dp.toPx(), midShelfY - 42.dp.toPx()), Offset(leftCenterX - 38.dp.toPx(), topShelfY + 14.dp.toPx()), strokeWidth = 8.5.dp.toPx(), cap = StrokeCap.Round)
+    drawLine(branchBrown, Offset(leftCenterX - 38.dp.toPx(), topShelfY + 14.dp.toPx()), Offset(leftCenterX - 48.dp.toPx(), topShelfY - 18.dp.toPx()), strokeWidth = 6.5.dp.toPx(), cap = StrokeCap.Round)
+    drawLine(branchBrown, Offset(leftCenterX - 48.dp.toPx(), topShelfY - 18.dp.toPx()), Offset(leftCenterX - 56.dp.toPx(), topShelfY - 40.dp.toPx()), strokeWidth = 4.5.dp.toPx(), cap = StrokeCap.Round)
+    drawLine(branchBrown, Offset(leftCenterX - 48.dp.toPx(), topShelfY - 18.dp.toPx()), Offset(leftCenterX - 40.dp.toPx(), topShelfY - 44.dp.toPx()), strokeWidth = 4.5.dp.toPx(), cap = StrokeCap.Round)
+
+    // Branch 3: Central upward main limb supporting top shelf
+    drawLine(treeDarkBrown, Offset(leftCenterX - 2.dp.toPx(), midShelfY - 12.dp.toPx()), Offset(leftCenterX + 8.dp.toPx(), topShelfY + 26.dp.toPx()), strokeWidth = 12.dp.toPx(), cap = StrokeCap.Round)
+    drawLine(branchBrown, Offset(leftCenterX + 8.dp.toPx(), topShelfY + 26.dp.toPx()), Offset(leftCenterX + 14.dp.toPx(), topShelfY - 10.dp.toPx()), strokeWidth = 9.dp.toPx(), cap = StrokeCap.Round)
+    drawLine(branchBrown, Offset(leftCenterX + 14.dp.toPx(), topShelfY - 10.dp.toPx()), Offset(leftCenterX + 22.dp.toPx(), topShelfY - 46.dp.toPx()), strokeWidth = 6.dp.toPx(), cap = StrokeCap.Round)
+    drawLine(branchBrown, Offset(leftCenterX + 14.dp.toPx(), topShelfY - 10.dp.toPx()), Offset(leftCenterX + 4.dp.toPx(), topShelfY - 50.dp.toPx()), strokeWidth = 5.dp.toPx(), cap = StrokeCap.Round)
+
+    // Branch 4: Rightward upper branch reaching toward the tube entrance
+    drawLine(branchBrown, Offset(leftCenterX + 8.dp.toPx(), topShelfY + 26.dp.toPx()), Offset(leftCenterX + 34.dp.toPx(), topShelfY + 12.dp.toPx()), strokeWidth = 8.5.dp.toPx(), cap = StrokeCap.Round)
+    drawLine(branchBrown, Offset(leftCenterX + 34.dp.toPx(), topShelfY + 12.dp.toPx()), Offset(leftCenterX + 48.dp.toPx(), topShelfY + 5.dp.toPx()), strokeWidth = 6.5.dp.toPx(), cap = StrokeCap.Round)
+
+    // Climbing Shelves nestled on the Left Winter Tree
+    val shelfH = 12.dp.toPx()
+    val leftShelves = listOf(
+        Triple(lowShelfY, towerWidth * 0.88f, shelfH),
+        Triple(midShelfY, towerWidth * 0.92f, shelfH),
+        Triple(topShelfY, towerWidth * 0.98f, shelfH)
+    )
+    leftShelves.forEachIndexed { idx, (sy, sw, sh) ->
+        val sLeft = leftCenterX - sw / 2f
+        drawRoundRect(treeDarkBrown, Offset(sLeft, sy + 2.dp.toPx()), Size(sw, sh), CornerRadius(5.dp.toPx(), 5.dp.toPx()))
+        drawRoundRect(woodBase, Offset(sLeft, sy), Size(sw, sh), CornerRadius(5.dp.toPx(), 5.dp.toPx()))
+        drawRoundRect(woodHighlight, Offset(sLeft + 1.5.dp.toPx(), sy + 1.5.dp.toPx()), Size(sw - 3.dp.toPx(), 2.5.dp.toPx()), CornerRadius(2.5.dp.toPx(), 2.5.dp.toPx()))
+        drawLine(treeDarkBrown.copy(alpha = 0.35f), Offset(sLeft + 5.dp.toPx(), sy + sh * 0.5f), Offset(sLeft + sw - 5.dp.toPx(), sy + sh * 0.5f), strokeWidth = 1.dp.toPx())
+
+        // Cat paw cutout emblem on mid shelf
+        if (idx == 1) {
+            val pawX = sLeft + 12.dp.toPx()
+            drawCircle(treeDarkBrown, radius = 2.5.dp.toPx(), center = Offset(pawX, sy + sh * 0.5f))
+            drawCircle(treeDarkBrown, radius = 1.3.dp.toPx(), center = Offset(pawX - 2.5.dp.toPx(), sy + sh * 0.5f - 2.5.dp.toPx()))
+            drawCircle(treeDarkBrown, radius = 1.3.dp.toPx(), center = Offset(pawX, sy + sh * 0.5f - 3.5.dp.toPx()))
+            drawCircle(treeDarkBrown, radius = 1.3.dp.toPx(), center = Offset(pawX + 2.5.dp.toPx(), sy + sh * 0.5f - 2.5.dp.toPx()))
+        }
+    }
+
+    // =========================================================================
+    // 2. RIGHT SIDE: MATCHING DARK-BROWN WINTER TREE & TOWER
+    // =========================================================================
+
+    // Roots
+    drawLine(treeDeepBrown, Offset(rightCenterX, baseY - 10.dp.toPx()), Offset(rightCenterX - 24.dp.toPx(), baseY + 4.dp.toPx()), strokeWidth = 9.5.dp.toPx(), cap = StrokeCap.Round)
+    drawLine(treeDarkBrown, Offset(rightCenterX, baseY - 10.dp.toPx()), Offset(rightCenterX + 28.dp.toPx(), baseY + 4.dp.toPx()), strokeWidth = 10.5.dp.toPx(), cap = StrokeCap.Round)
+
+    // Trunk made of thick dark-brown lines
+    drawLine(treeDeepBrown, Offset(rightCenterX, baseY - 10.dp.toPx()), Offset(rightCenterX + 4.dp.toPx(), midShelfY + 16.dp.toPx()), strokeWidth = 17.dp.toPx(), cap = StrokeCap.Round)
+    drawLine(treeDarkBrown, Offset(rightCenterX + 4.dp.toPx(), midShelfY + 16.dp.toPx()), Offset(rightCenterX + 2.dp.toPx(), topShelfY), strokeWidth = 14.dp.toPx(), cap = StrokeCap.Round)
+
+    // Bare winter branches extending rightward and upward (NO snow)
+    drawLine(treeDarkBrown, Offset(rightCenterX + 3.dp.toPx(), midShelfY), Offset(rightCenterX + 30.dp.toPx(), midShelfY - 28.dp.toPx()), strokeWidth = 9.5.dp.toPx(), cap = StrokeCap.Round)
+    drawLine(branchBrown, Offset(rightCenterX + 30.dp.toPx(), midShelfY - 28.dp.toPx()), Offset(rightCenterX + 44.dp.toPx(), midShelfY - 50.dp.toPx()), strokeWidth = 6.5.dp.toPx(), cap = StrokeCap.Round)
+    drawLine(branchBrown, Offset(rightCenterX + 30.dp.toPx(), midShelfY - 28.dp.toPx()), Offset(rightCenterX + 52.dp.toPx(), midShelfY - 20.dp.toPx()), strokeWidth = 5.dp.toPx(), cap = StrokeCap.Round)
+
+    drawLine(treeDarkBrown, Offset(rightCenterX + 2.dp.toPx(), topShelfY), Offset(rightCenterX + 20.dp.toPx(), topShelfY - 30.dp.toPx()), strokeWidth = 9.dp.toPx(), cap = StrokeCap.Round)
+    drawLine(branchBrown, Offset(rightCenterX + 20.dp.toPx(), topShelfY - 30.dp.toPx()), Offset(rightCenterX + 32.dp.toPx(), topShelfY - 56.dp.toPx()), strokeWidth = 6.dp.toPx(), cap = StrokeCap.Round)
+    drawLine(branchBrown, Offset(rightCenterX + 20.dp.toPx(), topShelfY - 30.dp.toPx()), Offset(rightCenterX + 14.dp.toPx(), topShelfY - 52.dp.toPx()), strokeWidth = 5.dp.toPx(), cap = StrokeCap.Round)
+
+    // Leftward branch holding dangling toy
+    drawLine(branchBrown, Offset(rightCenterX + 2.dp.toPx(), topShelfY), Offset(rightCenterX - 18.dp.toPx(), topShelfY - 12.dp.toPx()), strokeWidth = 8.dp.toPx(), cap = StrokeCap.Round)
+
+    // Right Tower stacked wooden shelves
+    val rightShelves = listOf(
+        Triple(baseY - shelfH, towerWidth * 1.05f, shelfH + 2.dp.toPx()),
+        Triple(lowShelfY, towerWidth * 0.92f, shelfH),
+        Triple(midShelfY, towerWidth * 0.88f, shelfH),
+        Triple(topShelfY, towerWidth * 0.96f, shelfH)
+    )
+    rightShelves.forEach { (sy, sw, sh) ->
+        val sLeft = rightCenterX - sw / 2f
+        drawRoundRect(treeDarkBrown, Offset(sLeft, sy + 2.dp.toPx()), Size(sw, sh), CornerRadius(5.dp.toPx(), 5.dp.toPx()))
+        drawRoundRect(woodBase, Offset(sLeft, sy), Size(sw, sh), CornerRadius(5.dp.toPx(), 5.dp.toPx()))
+        drawRoundRect(woodHighlight, Offset(sLeft + 1.5.dp.toPx(), sy + 1.5.dp.toPx()), Size(sw - 3.dp.toPx(), 2.5.dp.toPx()), CornerRadius(2.5.dp.toPx(), 2.5.dp.toPx()))
+        drawLine(treeDarkBrown.copy(alpha = 0.35f), Offset(sLeft + 5.dp.toPx(), sy + sh * 0.5f), Offset(sLeft + sw - 5.dp.toPx(), sy + sh * 0.5f), strokeWidth = 1.dp.toPx())
+    }
+
+    // Top lookout guard rail on right tree tower
+    val railLeft = rightCenterX - towerWidth * 0.40f
+    val railW = towerWidth * 0.80f
+    drawRoundRect(treeDarkBrown, Offset(railLeft, topShelfY - 9.dp.toPx()), Size(railW, 4.dp.toPx()), CornerRadius(2.dp.toPx(), 2.dp.toPx()))
+    drawLine(treeDarkBrown, Offset(railLeft + 4.dp.toPx(), topShelfY - 9.dp.toPx()), Offset(railLeft + 4.dp.toPx(), topShelfY), strokeWidth = 2.dp.toPx())
+    drawLine(treeDarkBrown, Offset(railLeft + railW - 4.dp.toPx(), topShelfY - 9.dp.toPx()), Offset(railLeft + railW - 4.dp.toPx(), topShelfY), strokeWidth = 2.dp.toPx())
+
+    // Dangling Yarn Pom-Pom toy swinging from bare winter branch
+    val stringStart = Offset(rightCenterX - 18.dp.toPx(), topShelfY - 12.dp.toPx())
+    val pomCenter = Offset(rightCenterX - 20.dp.toPx() + pomSwing, topShelfY + 40.dp.toPx())
+    drawLine(color = treeDarkBrown, start = stringStart, end = pomCenter, strokeWidth = 1.8.dp.toPx())
+    drawCircle(color = propColor, radius = 8.5.dp.toPx(), center = pomCenter)
+    drawCircle(color = Color.White.copy(alpha = 0.55f), radius = 4.5.dp.toPx(), center = pomCenter, style = Stroke(width = 1.5.dp.toPx()))
+
+    // Scratch spark marks on Left Winter Tree when cat scratches
+    if (showScratchMarks) {
+        val sparkY = midShelfY + 24.dp.toPx() + sin(scratchProgress * PI.toFloat() * 14f) * 10.dp.toPx()
+        for (i in 0..2) {
+            drawLine(
+                color = Color(0xFFFFF59D),
+                start = Offset(leftCenterX - 4.dp.toPx(), sparkY + i * 6.dp.toPx()),
+                end = Offset(leftCenterX + 10.dp.toPx(), sparkY + i * 6.dp.toPx() - 5.dp.toPx()),
+                strokeWidth = 2.6.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+        }
+    }
+
+    // =========================================================================
+    // 3. BIG OVERHEAD CAT NAVIGATION TUBE (160.dp outer / 148.dp inner clearance!)
+    // =========================================================================
+    val tubeLeft = catio.tubeLeftXDp.dp.toPx()
+    val tubeRight = catio.tubeRightXDp.dp.toPx()
+    val tubeW = (tubeRight - tubeLeft).coerceAtLeast(40.dp.toPx())
+    val tubeTop = catio.tubeTopYDp.dp.toPx()
+    val tubeBottom = catio.tubeBottomYDp.dp.toPx()
+    val tubeH = tubeBottom - tubeTop
+    val slatH = catio.tubeSlatsHeightDp.dp.toPx()
+
+    // Tube background: back transparent clear acrylic wall
+    drawRoundRect(
+        color = Color(0xFFE1F5FE).copy(alpha = 0.45f),
+        topLeft = Offset(tubeLeft, tubeTop),
+        size = Size(tubeW, tubeH),
+        cornerRadius = CornerRadius(14.dp.toPx(), 14.dp.toPx())
+    )
+
+    // Inside wooden catwalk floor slats along the bottom of the big tube
+    drawRoundRect(
+        color = woodBase,
+        topLeft = Offset(tubeLeft + 4.dp.toPx(), tubeBottom - slatH),
+        size = Size(tubeW - 8.dp.toPx(), slatH),
+        cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx())
+    )
+    // Slat wood dividers
+    var sx = tubeLeft + 12.dp.toPx()
+    while (sx < tubeRight - 10.dp.toPx()) {
+        drawLine(treeDarkBrown, Offset(sx, tubeBottom - slatH), Offset(sx, tubeBottom), strokeWidth = 1.6.dp.toPx())
+        sx += 16.dp.toPx()
+    }
+
+    // Back half of the circular hoop ribs (thick dark-brown ribs)
+    val ribStep = 34.dp.toPx()
+    val ribW = 16.dp.toPx()
+    var rx = tubeLeft + 20.dp.toPx()
+    while (rx < tubeRight - 14.dp.toPx()) {
+        drawArc(
+            color = treeDarkBrown.copy(alpha = 0.55f),
+            startAngle = 90f,
+            sweepAngle = 180f,
+            useCenter = false,
+            topLeft = Offset(rx - ribW / 2f, tubeTop),
+            size = Size(ribW, tubeH),
+            style = Stroke(width = 3.5.dp.toPx())
+        )
+        rx += ribStep
+    }
+
+    // Large dark-brown entrance collar portals at each tree
+    val portalW = 11.dp.toPx()
+    val portalExtraH = 4.dp.toPx()
+    drawRoundRect(treeDarkBrown, Offset(tubeLeft - portalW / 2f, tubeTop - portalExtraH), Size(portalW, tubeH + portalExtraH * 2f), CornerRadius(5.dp.toPx(), 5.dp.toPx()))
+    drawRoundRect(treeDarkBrown, Offset(tubeRight - portalW / 2f, tubeTop - portalExtraH), Size(portalW, tubeH + portalExtraH * 2f), CornerRadius(5.dp.toPx(), 5.dp.toPx()))
+}
+
+/**
+ * Draws the front layer of the Big Catio Tube in the foreground, overlaying the cat strictly within
+ * the tube span so that when the cat walks through the pipe, it appears enclosed inside the spacious clear tube
+ * without clipping or overlapping on the tower shelves.
+ */
+private fun DrawScope.drawOutdoorCatioTubeForegroundOverlay(
+    w: Float,
+    h: Float
+) {
+    val catio = computeCatioLayoutDp(w / density, h / density)
+    val tubeLeft = catio.tubeLeftXDp.dp.toPx()
+    val tubeRight = catio.tubeRightXDp.dp.toPx()
+    val tubeW = (tubeRight - tubeLeft).coerceAtLeast(40.dp.toPx())
+    val tubeTop = catio.tubeTopYDp.dp.toPx()
+    val tubeBottom = catio.tubeBottomYDp.dp.toPx()
+    val tubeH = tubeBottom - tubeTop
+
+    val treeDarkBrown = Color(0xFF3E2723)
+    val portalW = 11.dp.toPx()
+    val portalExtraH = 4.dp.toPx()
+
+    clipRect(
+        left = tubeLeft - portalW,
+        top = tubeTop - portalExtraH - 2.dp.toPx(),
+        right = tubeRight + portalW,
+        bottom = tubeBottom + portalExtraH + 2.dp.toPx()
+    ) {
+        // Front transparent sheen highlight across the top curved surface of the big cylinder
+        drawRoundRect(
+            color = Color.White.copy(alpha = 0.28f),
+            topLeft = Offset(tubeLeft + 6.dp.toPx(), tubeTop + 6.dp.toPx()),
+            size = Size(tubeW - 12.dp.toPx(), 12.dp.toPx()),
+            cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx())
+        )
+        // Lower subtle glass reflection
+        drawRoundRect(
+            color = Color(0xFF81D4FA).copy(alpha = 0.18f),
+            topLeft = Offset(tubeLeft + 6.dp.toPx(), tubeBottom - 20.dp.toPx()),
+            size = Size(tubeW - 12.dp.toPx(), 10.dp.toPx()),
+            cornerRadius = CornerRadius(5.dp.toPx(), 5.dp.toPx())
+        )
+
+        // Front half of circular hoop ribs (thick dark-brown lines)
+        val ribStep = 34.dp.toPx()
+        val ribW = 16.dp.toPx()
+        var rx = tubeLeft + 20.dp.toPx()
+        while (rx < tubeRight - 14.dp.toPx()) {
+            drawArc(
+                color = treeDarkBrown,
+                startAngle = 270f,
+                sweepAngle = 180f,
+                useCenter = false,
+                topLeft = Offset(rx - ribW / 2f, tubeTop),
+                size = Size(ribW, tubeH),
+                style = Stroke(width = 3.5.dp.toPx())
+            )
+            rx += ribStep
+        }
+
+        // Outer entrance collar front rims
+        drawRoundRect(
+            color = treeDarkBrown,
+            topLeft = Offset(tubeLeft - portalW / 2f, tubeTop - portalExtraH),
+            size = Size(portalW * 0.65f, tubeH + portalExtraH * 2f),
+            cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()),
+            style = Stroke(width = 2.dp.toPx())
+        )
+        drawRoundRect(
+            color = treeDarkBrown,
+            topLeft = Offset(tubeRight - portalW * 0.15f, tubeTop - portalExtraH),
+            size = Size(portalW * 0.65f, tubeH + portalExtraH * 2f),
+            cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()),
+            style = Stroke(width = 2.dp.toPx())
+        )
     }
 }
 
@@ -1595,7 +3607,7 @@ private fun DrawScope.drawWoolenYarnBall(
     }
 }
 
-private fun DrawScope.drawActivePropBackgroundLayer(
+internal fun DrawScope.drawActivePropBackgroundLayer(
     action: PetAction?,
     progress: Float,
     w: Float,
@@ -1608,92 +3620,97 @@ private fun DrawScope.drawActivePropBackgroundLayer(
 ) {
     val p = progress
     val catPawsY = h * 0.86f
+    val dpPx = 1.dp.toPx()
 
     when (action) {
         PetAction.KNEADING -> {
             // Plush kneading cushion aligned right under the cat's front paws on the floor!
             drawRoundRect(
                 color = propColor.copy(alpha = 0.90f),
-                topLeft = Offset(w * 0.35f, catPawsY - 26f),
-                size = Size(w * 0.30f, 38f),
-                cornerRadius = CornerRadius(19f, 19f)
+                topLeft = Offset(w * 0.35f, catPawsY - 11f * dpPx),
+                size = Size(w * 0.30f, 16f * dpPx),
+                cornerRadius = CornerRadius(8f * dpPx, 8f * dpPx)
             )
             drawRoundRect(
                 color = Color.White.copy(alpha = 0.35f),
-                topLeft = Offset(w * 0.38f, catPawsY - 20f),
-                size = Size(w * 0.24f, 18f),
-                cornerRadius = CornerRadius(9f, 9f)
+                topLeft = Offset(w * 0.38f, catPawsY - 8.5f * dpPx),
+                size = Size(w * 0.24f, 7.5f * dpPx),
+                cornerRadius = CornerRadius(4f * dpPx, 4f * dpPx)
             )
         }
 
         PetAction.TOILET_BREAK -> {
             // Back tray & granular sandy litter bed aligned with the cat's sitting position on the floor!
-            val boxW = w * 0.34f
-            val boxH = 56f
+            val boxW = maxOf(w * 0.34f, 152f * dpPx)
+            val boxH = 24f * dpPx
             val boxLeft = (w - boxW) / 2f
-            val boxTop = catPawsY - 40f
+            val boxTop = catPawsY - 17f * dpPx
             drawRoundRect(
                 color = Color(0xFFBCAAA4),
                 topLeft = Offset(boxLeft, boxTop),
                 size = Size(boxW, boxH),
-                cornerRadius = CornerRadius(16f, 16f)
+                cornerRadius = CornerRadius(7f * dpPx, 7f * dpPx)
             )
             drawRoundRect(
                 color = Color(0xFFEFEBE9),
-                topLeft = Offset(boxLeft + 8f, boxTop + 8f),
-                size = Size(boxW - 16f, boxH - 18f),
-                cornerRadius = CornerRadius(12f, 12f)
+                topLeft = Offset(boxLeft + 3.5f * dpPx, boxTop + 3.5f * dpPx),
+                size = Size(boxW - 7f * dpPx, boxH - 8f * dpPx),
+                cornerRadius = CornerRadius(5f * dpPx, 5f * dpPx)
             )
         }
 
         PetAction.SHOWER_BREAK -> {
             // Back basin of the porcelain bathtub behind the cat + warm shower steam clouds & background water curtain
-            val tubW = w * 0.44f
-            val tubH = 84f
-            val tubLeft = (w - tubW) / 2f
-            val tubTop = catPawsY - 64f
-            // Soft rising warm shower steam puffs behind the cat
-            for (s in -1..1) {
-                val steamX = w * 0.50f + s * 46f + sin(p * PI.toFloat() * 4f + s) * 8f
-                val steamY = tubTop - 40f - ((p * 180f + (s + 1) * 35f) % 90f)
-                drawCircle(
-                    color = Color.White.copy(alpha = 0.32f),
-                    radius = 24f,
-                    center = Offset(steamX, steamY)
+            withTransform({
+                translate(left = -w * (1f - cameraPanFraction), top = 0f)
+            }) {
+                val tubW = maxOf(w * 0.44f, 180f * dpPx)
+                val tubH = 46f * dpPx
+                val tubLeft = (w - tubW) / 2f
+                val tubTop = catPawsY - 36f * dpPx
+                // Soft rising warm shower steam puffs behind the cat
+                for (s in -1..1) {
+                    val steamX = w * 0.50f + s * 26f * dpPx + sin(p * PI.toFloat() * 4f + s) * 4f * dpPx
+                    val steamY = tubTop - 22f * dpPx - ((p * 95f * dpPx + (s + 1) * 18f * dpPx) % (48f * dpPx))
+                    drawCircle(
+                        color = Color.White.copy(alpha = 0.32f),
+                        radius = 12f * dpPx,
+                        center = Offset(steamX, steamY)
+                    )
+                }
+                // Background continuous translucent water spray cone from showerhead to the cat & tub!
+                if (p < 0.85f) {
+                    val headX = w * 0.50f
+                    val sprayCone = Path().apply {
+                        moveTo(headX - 18f * dpPx, 18f * dpPx)
+                        lineTo(headX + 18f * dpPx, 18f * dpPx)
+                        lineTo(headX + 32f * dpPx, tubTop + 10f * dpPx)
+                        lineTo(headX - 32f * dpPx, tubTop + 10f * dpPx)
+                        close()
+                    }
+                    drawPath(sprayCone, color = Color(0xFFB3E5FC).copy(alpha = 0.24f))
+                }
+                drawRoundRect(
+                    color = Color(0xFFE1F5FE),
+                    topLeft = Offset(tubLeft, tubTop),
+                    size = Size(tubW, tubH),
+                    cornerRadius = CornerRadius(18f * dpPx, 18f * dpPx)
                 )
             }
-            // Background continuous translucent water spray cone from showerhead (y = 36f) all the way to the cat & tub!
-            if (p < 0.85f) {
-                val headX = w * 0.50f
-                val sprayCone = Path().apply {
-                    moveTo(headX - 34f, 36f)
-                    lineTo(headX + 34f, 36f)
-                    lineTo(headX + 58f, tubTop + 18f)
-                    lineTo(headX - 58f, tubTop + 18f)
-                    close()
-                }
-                drawPath(sprayCone, color = Color(0xFFB3E5FC).copy(alpha = 0.24f))
-            }
-            drawRoundRect(
-                color = Color(0xFFE1F5FE),
-                topLeft = Offset(tubLeft, tubTop),
-                size = Size(tubW, tubH),
-                cornerRadius = CornerRadius(32f, 32f)
-            )
         }
 
         PetAction.CARDBOARD_BOX -> {
             // Back wall & open top flaps of the Cardboard Box Train behind the cat!
             val trainCenterX = w * (0.50f + boxTrainXFraction)
-            val boxW = 165f
-            val boxH = 86f
+            val boxW = 118f * dpPx
+            val boxH = 56f * dpPx
             val boxLeft = trainCenterX - boxW / 2f
-            val boxTop = catPawsY - 68f
+            val boxTop = catPawsY - 46f * dpPx
             drawRoundRect(
                 color = Color(0xFFB8864B),
-                topLeft = Offset(boxLeft, boxTop - 10f),
+                topLeft = Offset(boxLeft, boxTop - 6f * dpPx),
                 size = Size(boxW, boxH),
-                cornerRadius = CornerRadius(10f, 10f)
+                cornerRadius = CornerRadius(6f * dpPx, 6f * dpPx)
             )
         }
 
@@ -1704,12 +3721,12 @@ private fun DrawScope.drawActivePropBackgroundLayer(
                 val ledgeY = h * 0.61f
                 drawRoundRect(
                     color = Color(0xFF8D6E63),
-                    topLeft = Offset(ledgeX - 48f, ledgeY),
-                    size = Size(96f, 14f),
-                    cornerRadius = CornerRadius(6f, 6f)
+                    topLeft = Offset(ledgeX - 34f * dpPx, ledgeY),
+                    size = Size(68f * dpPx, 9f * dpPx),
+                    cornerRadius = CornerRadius(4f * dpPx, 4f * dpPx)
                 )
-                drawLine(Color(0xFF5D4037), Offset(ledgeX - 34f, ledgeY + 14f), Offset(ledgeX - 34f, floorTop + 18f), strokeWidth = 6f)
-                drawLine(Color(0xFF5D4037), Offset(ledgeX + 34f, ledgeY + 14f), Offset(ledgeX + 34f, floorTop + 18f), strokeWidth = 6f)
+                drawLine(Color(0xFF5D4037), Offset(ledgeX - 24f * dpPx, ledgeY + 9f * dpPx), Offset(ledgeX - 24f * dpPx, floorTop + 10f * dpPx), strokeWidth = 3.5f * dpPx)
+                drawLine(Color(0xFF5D4037), Offset(ledgeX + 24f * dpPx, ledgeY + 9f * dpPx), Offset(ledgeX + 24f * dpPx, floorTop + 10f * dpPx), strokeWidth = 3.5f * dpPx)
             }
         }
 
@@ -1717,7 +3734,7 @@ private fun DrawScope.drawActivePropBackgroundLayer(
     }
 }
 
-private fun DrawScope.drawActivePropForegroundLayer(
+internal fun DrawScope.drawActivePropForegroundLayer(
     action: PetAction?,
     progress: Float,
     w: Float,
@@ -1727,52 +3744,54 @@ private fun DrawScope.drawActivePropForegroundLayer(
     cameraPanFraction: Float,
     boxTrainXFraction: Float,
     boxTrainDirection: Float,
-    waterCupPropIndex: Int
+    waterCupPropIndex: Int,
+    selectedRoom: HouseRoom
 ) {
     val p = progress
     val catPawsY = h * 0.86f
+    val dpPx = 1.dp.toPx()
 
     when (action) {
         PetAction.FEED_MILK -> {
             // Aligned Milk Bowl on the floor directly beneath the cat's dipping mouth + pouring milk bottle!
             val bowlX = w * 0.50f
-            val bowlY = catPawsY + 4f
+            val bowlY = catPawsY + 2f * dpPx
             val milkLevel = (1f - p * 0.65f).coerceIn(0.25f, 1f)
             // Ceramic Milk Bowl body
             drawRoundRect(
                 color = propColor,
-                topLeft = Offset(bowlX - 56f, bowlY - 14f),
-                size = Size(112f, 32f),
-                cornerRadius = CornerRadius(14f, 14f)
+                topLeft = Offset(bowlX - 32f * dpPx, bowlY - 8f * dpPx),
+                size = Size(64f * dpPx, 18f * dpPx),
+                cornerRadius = CornerRadius(8f * dpPx, 8f * dpPx)
             )
             // Bowl top opening & creamy milk surface
             drawOval(
                 color = Color(0xFFECEFF1),
-                topLeft = Offset(bowlX - 52f, bowlY - 22f),
-                size = Size(104f, 20f)
+                topLeft = Offset(bowlX - 29f * dpPx, bowlY - 12f * dpPx),
+                size = Size(58f * dpPx, 11f * dpPx)
             )
             drawOval(
                 color = Color(0xFFFFFDE7),
-                topLeft = Offset(bowlX - 46f * milkLevel, bowlY - 19f),
-                size = Size(92f * milkLevel, 15f * milkLevel)
+                topLeft = Offset(bowlX - 25f * dpPx * milkLevel, bowlY - 10.5f * dpPx),
+                size = Size(50f * dpPx * milkLevel, 8.5f * dpPx * milkLevel)
             )
             // Tilted Milk Bottle pouring warm milk into the aligned bowl during the first half
             if (p < 0.65f) {
-                val bottleX = bowlX + 68f
-                val bottleY = bowlY - 76f + sin(p * PI.toFloat() * 4f) * 4f
+                val bottleX = bowlX + 38f * dpPx
+                val bottleY = bowlY - 42f * dpPx + sin(p * PI.toFloat() * 4f) * 2.5f * dpPx
                 drawLine(
                     color = Color(0xFFFFFDE7),
-                    start = Offset(bottleX - 10f, bottleY + 26f),
-                    end = Offset(bowlX + 12f, bowlY - 12f),
-                    strokeWidth = 6f,
+                    start = Offset(bottleX - 6f * dpPx, bottleY + 14f * dpPx),
+                    end = Offset(bowlX + 7f * dpPx, bowlY - 7f * dpPx),
+                    strokeWidth = 3.5f * dpPx,
                     cap = StrokeCap.Round
                 )
                 withTransform({
-                    rotate(degrees = -42f, pivot = Offset(bottleX, bottleY + 24f))
+                    rotate(degrees = -42f, pivot = Offset(bottleX, bottleY + 13f * dpPx))
                 }) {
-                    drawRoundRect(Color.White, Offset(bottleX - 18f, bottleY), Size(36f, 62f), CornerRadius(10f, 10f))
-                    drawRoundRect(Color(0xFF90CAF9), Offset(bottleX - 18f, bottleY), Size(36f, 62f), CornerRadius(10f, 10f), style = Stroke(width = 3.5f))
-                    drawCircle(Color(0xFFF48FB1), radius = 8f, center = Offset(bottleX, bottleY - 6f))
+                    drawRoundRect(Color.White, Offset(bottleX - 10f * dpPx, bottleY), Size(20f * dpPx, 34f * dpPx), CornerRadius(5.5f * dpPx, 5.5f * dpPx))
+                    drawRoundRect(Color(0xFF90CAF9), Offset(bottleX - 10f * dpPx, bottleY), Size(20f * dpPx, 34f * dpPx), CornerRadius(5.5f * dpPx, 5.5f * dpPx), style = Stroke(width = 2f * dpPx))
+                    drawCircle(Color(0xFFF48FB1), radius = 4.5f * dpPx, center = Offset(bottleX, bottleY - 3.5f * dpPx))
                 }
             }
         }
@@ -1780,183 +3799,187 @@ private fun DrawScope.drawActivePropForegroundLayer(
         PetAction.FEED_FISH -> {
             // Aligned Fish Bowl / Dish on the floor directly beneath the cat's dipping mouth!
             val bowlX = w * 0.50f
-            val bowlY = catPawsY + 4f
+            val bowlY = catPawsY + 2f * dpPx
             val fishScale = (1f - p * 0.68f).coerceAtLeast(0.24f)
             // Ceramic Fish Dish
             drawRoundRect(
                 color = propColor,
-                topLeft = Offset(bowlX - 60f, bowlY - 14f),
-                size = Size(120f, 32f),
-                cornerRadius = CornerRadius(14f, 14f)
+                topLeft = Offset(bowlX - 34f * dpPx, bowlY - 8f * dpPx),
+                size = Size(68f * dpPx, 18f * dpPx),
+                cornerRadius = CornerRadius(8f * dpPx, 8f * dpPx)
             )
             drawOval(
                 color = Color(0xFFFFF8E1),
-                topLeft = Offset(bowlX - 56f, bowlY - 22f),
-                size = Size(112f, 20f)
+                topLeft = Offset(bowlX - 31f * dpPx, bowlY - 12f * dpPx),
+                size = Size(62f * dpPx, 11f * dpPx)
             )
             // Fresh Fish sitting right inside the bowl as the cat chomps it!
-            val fishY = bowlY - 14f
+            val fishY = bowlY - 8f * dpPx
             drawOval(
                 color = Color(0xFF29B6F6),
-                topLeft = Offset(bowlX - 38f * fishScale, fishY - 15f * fishScale),
-                size = Size(72f * fishScale, 30f * fishScale)
+                topLeft = Offset(bowlX - 21f * dpPx * fishScale, fishY - 8f * dpPx * fishScale),
+                size = Size(40f * dpPx * fishScale, 16f * dpPx * fishScale)
             )
             val tailPath = Path().apply {
-                moveTo(bowlX + 30f * fishScale, fishY)
-                lineTo(bowlX + 50f * fishScale, fishY - 15f * fishScale)
-                lineTo(bowlX + 50f * fishScale, fishY + 15f * fishScale)
+                moveTo(bowlX + 17f * dpPx * fishScale, fishY)
+                lineTo(bowlX + 28f * dpPx * fishScale, fishY - 8f * dpPx * fishScale)
+                lineTo(bowlX + 28f * dpPx * fishScale, fishY + 8f * dpPx * fishScale)
                 close()
             }
             drawPath(tailPath, color = Color(0xFF0288D1))
-            drawCircle(Color.White, radius = 3f * fishScale, center = Offset(bowlX - 20f * fishScale, fishY - 3f * fishScale))
+            drawCircle(Color.White, radius = 1.8f * dpPx * fishScale, center = Offset(bowlX - 11f * dpPx * fishScale, fishY - 1.5f * dpPx * fishScale))
         }
 
         PetAction.TOILET_BREAK -> {
             // Aligned front rim of the Toilet Litter Box & scoop in front of the cat's lower paws!
-            val boxW = w * 0.34f
+            val boxW = maxOf(w * 0.34f, 152f * dpPx)
             val boxLeft = (w - boxW) / 2f
-            val rimTop = catPawsY - 14f
+            val rimTop = catPawsY - 6f * dpPx
             drawRoundRect(
                 color = Color(0xFFD7CCC8),
                 topLeft = Offset(boxLeft, rimTop),
-                size = Size(boxW, 30f),
-                cornerRadius = CornerRadius(14f, 14f)
+                size = Size(boxW, 14f * dpPx),
+                cornerRadius = CornerRadius(7f * dpPx, 7f * dpPx)
             )
             drawRoundRect(
                 color = propColor,
-                topLeft = Offset(boxLeft - 6f, rimTop - 4f),
-                size = Size(boxW + 12f, 16f),
-                cornerRadius = CornerRadius(8f, 8f)
+                topLeft = Offset(boxLeft - 3.5f * dpPx, rimTop - 2f * dpPx),
+                size = Size(boxW + 7f * dpPx, 8f * dpPx),
+                cornerRadius = CornerRadius(4f * dpPx, 4f * dpPx)
             )
             // Little litter scoop resting beside the toilet box
             drawRoundRect(
                 color = propColor,
-                topLeft = Offset(boxLeft + boxW + 14f, rimTop + 4f),
-                size = Size(24f, 16f),
-                cornerRadius = CornerRadius(5f, 5f)
+                topLeft = Offset(boxLeft + boxW + 8f * dpPx, rimTop + 2f * dpPx),
+                size = Size(14f * dpPx, 9f * dpPx),
+                cornerRadius = CornerRadius(3f * dpPx, 3f * dpPx)
             )
             drawLine(
                 color = propColor,
-                start = Offset(boxLeft + boxW + 26f, rimTop + 4f),
-                end = Offset(boxLeft + boxW + 34f, rimTop - 16f),
-                strokeWidth = 5f,
+                start = Offset(boxLeft + boxW + 15f * dpPx, rimTop + 2f * dpPx),
+                end = Offset(boxLeft + boxW + 19f * dpPx, rimTop - 9f * dpPx),
+                strokeWidth = 3f * dpPx,
                 cap = StrokeCap.Round
             )
         }
 
         PetAction.SHOWER_BREAK -> {
             // Porcelain Clawfoot Bathtub front body & rim around the cat + Overhead Showerhead & Realistic Water Reaching Cat!
-            val tubW = w * 0.44f
-            val tubH = 68f
-            val tubLeft = (w - tubW) / 2f
-            val tubTop = catPawsY - 36f
-            // Bathtub porcelain front basin
-            drawRoundRect(
-                color = Color.White,
-                topLeft = Offset(tubLeft, tubTop),
-                size = Size(tubW, tubH),
-                cornerRadius = CornerRadius(28f, 28f)
-            )
-            drawRoundRect(
-                color = Color(0xFFB3E5FC),
-                topLeft = Offset(tubLeft, tubTop),
-                size = Size(tubW, tubH),
-                cornerRadius = CornerRadius(28f, 28f),
-                style = Stroke(width = 3.5f)
-            )
-            // Rolled Bathtub Rim
-            drawRoundRect(
-                color = Color(0xFFF5F5F5),
-                topLeft = Offset(tubLeft - 10f, tubTop - 8f),
-                size = Size(tubW + 20f, 18f),
-                cornerRadius = CornerRadius(9f, 9f)
-            )
-            // Golden Claw Feet under the bathtub
-            drawOval(Color(0xFFFFB300), Offset(tubLeft + 16f, tubTop + tubH - 4f), Size(22f, 12f))
-            drawOval(Color(0xFFFFB300), Offset(tubLeft + tubW - 38f, tubTop + tubH - 4f), Size(22f, 12f))
+            withTransform({
+                translate(left = -w * (1f - cameraPanFraction), top = 0f)
+            }) {
+                val tubW = maxOf(w * 0.44f, 180f * dpPx)
+                val tubH = 38f * dpPx
+                val tubLeft = (w - tubW) / 2f
+                val tubTop = catPawsY - 20f * dpPx
+                // Bathtub porcelain front basin
+                drawRoundRect(
+                    color = Color.White,
+                    topLeft = Offset(tubLeft, tubTop),
+                    size = Size(tubW, tubH),
+                    cornerRadius = CornerRadius(15f * dpPx, 15f * dpPx)
+                )
+                drawRoundRect(
+                    color = Color(0xFFB3E5FC),
+                    topLeft = Offset(tubLeft, tubTop),
+                    size = Size(tubW, tubH),
+                    cornerRadius = CornerRadius(15f * dpPx, 15f * dpPx),
+                    style = Stroke(width = 2f * dpPx)
+                )
+                // Rolled Bathtub Rim
+                drawRoundRect(
+                    color = Color(0xFFF5F5F5),
+                    topLeft = Offset(tubLeft - 5f * dpPx, tubTop - 4.5f * dpPx),
+                    size = Size(tubW + 10f * dpPx, 10f * dpPx),
+                    cornerRadius = CornerRadius(5f * dpPx, 5f * dpPx)
+                )
+                // Golden Claw Feet under the bathtub
+                drawOval(Color(0xFFFFB300), Offset(tubLeft + 9f * dpPx, tubTop + tubH - 2f * dpPx), Size(12f * dpPx, 7f * dpPx))
+                drawOval(Color(0xFFFFB300), Offset(tubLeft + tubW - 21f * dpPx, tubTop + tubH - 2f * dpPx), Size(12f * dpPx, 7f * dpPx))
 
-            // Chrome Shower Pipe & Showerhead mounted above the bathtub
-            val headX = w * 0.50f
-            val nozzleBottomY = 36f
-            drawLine(Color(0xFF90A4AE), Offset(tubLeft + 10f, tubTop - 8f), Offset(tubLeft + 10f, 18f), strokeWidth = 7f, cap = StrokeCap.Round)
-            drawLine(Color(0xFF90A4AE), Offset(tubLeft + 10f, 18f), Offset(headX, 18f), strokeWidth = 7f, cap = StrokeCap.Round)
-            drawRoundRect(
-                color = Color(0xFF90A4AE),
-                topLeft = Offset(headX - 44f, 14f),
-                size = Size(88f, 22f),
-                cornerRadius = CornerRadius(11f, 11f)
-            )
-            // Nozzle plate holes
-            for (n in -4..4) {
-                drawCircle(Color(0xFF546E7A), radius = 2f, center = Offset(headX + n * 8f, nozzleBottomY - 2f))
-            }
+                // Chrome Shower Pipe & Showerhead mounted above the bathtub
+                val headX = w * 0.50f
+                val nozzleBottomY = 20f * dpPx
+                drawLine(Color(0xFF90A4AE), Offset(tubLeft + 6f * dpPx, tubTop - 4.5f * dpPx), Offset(tubLeft + 6f * dpPx, 10f * dpPx), strokeWidth = 4f * dpPx, cap = StrokeCap.Round)
+                drawLine(Color(0xFF90A4AE), Offset(tubLeft + 6f * dpPx, 10f * dpPx), Offset(headX, 10f * dpPx), strokeWidth = 4f * dpPx, cap = StrokeCap.Round)
+                drawRoundRect(
+                    color = Color(0xFF90A4AE),
+                    topLeft = Offset(headX - 24f * dpPx, 8f * dpPx),
+                    size = Size(48f * dpPx, 12f * dpPx),
+                    cornerRadius = CornerRadius(6f * dpPx, 6f * dpPx)
+                )
+                // Nozzle plate holes
+                for (n in -4..4) {
+                    drawCircle(Color(0xFF546E7A), radius = 1.2f * dpPx, center = Offset(headX + n * 4.5f * dpPx, nozzleBottomY - 1f * dpPx))
+                }
 
-            // Realistic multi-layered warm shower streams & droplets reaching ALL THE WAY down to the cat & bathtub!
-            val targetWaterBottomY = tubTop + 12f // Reaches right onto the cat inside the bathtub
-            val totalFallHeight = (targetWaterBottomY - nozzleBottomY).coerceAtLeast(120f)
-            if (p < 0.85f) {
-                for (i in -4..4) {
-                    val topX = headX + i * 8f
-                    val bottomX = headX + i * 13.5f
-                    // Continuous fine water ray from showerhead all the way to the cat in the tub
-                    drawLine(
-                        color = Color(0xFF81D4FA).copy(alpha = 0.42f),
-                        start = Offset(topX, nozzleBottomY),
-                        end = Offset(bottomX, targetWaterBottomY),
-                        strokeWidth = 2.5f,
-                        cap = StrokeCap.Round
-                    )
-                    // 4 staggered cascading water stream segments along the full vertical path so it reaches the cat!
-                    for (seg in 0..3) {
-                        val phase = ((p * 4.5f + seg * 0.25f + (i + 4) * 0.07f) % 1f)
-                        val segStartFrac = phase * 0.82f
-                        val segEndFrac = (segStartFrac + 0.18f).coerceAtMost(1f)
-                        val sx = topX + (bottomX - topX) * segStartFrac
-                        val sy = nozzleBottomY + totalFallHeight * segStartFrac
-                        val ex = topX + (bottomX - topX) * segEndFrac
-                        val ey = nozzleBottomY + totalFallHeight * segEndFrac
+                // Realistic multi-layered warm shower streams & droplets reaching ALL THE WAY down to the cat & bathtub!
+                val targetWaterBottomY = tubTop + 6f * dpPx
+                val totalFallHeight = (targetWaterBottomY - nozzleBottomY).coerceAtLeast(60f * dpPx)
+                if (p < 0.85f) {
+                    for (i in -4..4) {
+                        val topX = headX + i * 4.5f * dpPx
+                        val bottomX = headX + i * 7.5f * dpPx
+                        // Continuous fine water ray from showerhead all the way to the cat in the tub
                         drawLine(
-                            color = if (seg % 2 == 0) Color(0xFF29B6F6).copy(alpha = 0.82f) else Color(0xFFE1F5FE).copy(alpha = 0.90f),
-                            start = Offset(sx, sy),
-                            end = Offset(ex, ey),
-                            strokeWidth = 3.6f,
+                            color = Color(0xFF81D4FA).copy(alpha = 0.42f),
+                            start = Offset(topX, nozzleBottomY),
+                            end = Offset(bottomX, targetWaterBottomY),
+                            strokeWidth = 1.5f * dpPx,
                             cap = StrokeCap.Round
                         )
+                        // 4 staggered cascading water stream segments along the full vertical path so it reaches the cat!
+                        for (seg in 0..3) {
+                            val phase = ((p * 4.5f + seg * 0.25f + (i + 4) * 0.07f) % 1f)
+                            val segStartFrac = phase * 0.82f
+                            val segEndFrac = (segStartFrac + 0.18f).coerceAtMost(1f)
+                            val sx = topX + (bottomX - topX) * segStartFrac
+                            val sy = nozzleBottomY + totalFallHeight * segStartFrac
+                            val ex = topX + (bottomX - topX) * segEndFrac
+                            val ey = nozzleBottomY + totalFallHeight * segEndFrac
+                            drawLine(
+                                color = if (seg % 2 == 0) Color(0xFF29B6F6).copy(alpha = 0.82f) else Color(0xFFE1F5FE).copy(alpha = 0.90f),
+                                start = Offset(sx, sy),
+                                end = Offset(ex, ey),
+                                strokeWidth = 2f * dpPx,
+                                cap = StrokeCap.Round
+                            )
+                        }
+                        // Splash droplets bouncing right off the cat's head/fur and tub water surface!
+                        val splashPhase = ((p * 7f + i * 0.19f) % 1f)
+                        val splashX = bottomX + sin(splashPhase * PI.toFloat() * 2f + i) * 5f * dpPx
+                        val splashY = targetWaterBottomY - 12f * dpPx - sin(splashPhase * PI.toFloat()) * 10f * dpPx
+                        drawCircle(
+                            color = Color(0xFFB3E5FC).copy(alpha = 0.85f),
+                            radius = 1.8f * dpPx,
+                            center = Offset(splashX, splashY)
+                        )
                     }
-                    // Splash droplets bouncing right off the cat's head/fur and tub water surface!
-                    val splashPhase = ((p * 7f + i * 0.19f) % 1f)
-                    val splashX = bottomX + sin(splashPhase * PI.toFloat() * 2f + i) * 9f
-                    val splashY = targetWaterBottomY - 22f - sin(splashPhase * PI.toFloat()) * 18f
-                    drawCircle(
-                        color = Color(0xFFB3E5FC).copy(alpha = 0.85f),
-                        radius = 3.2f,
-                        center = Offset(splashX, splashY)
-                    )
                 }
-            }
 
-            // Fluffy soap foam along the top of the bathtub + floating iridescent bubbles
-            for (f in 0..7) {
-                val fx = tubLeft + 16f + f * ((tubW - 32f) / 7f)
-                drawCircle(Color.White, radius = 15f + (f % 2) * 4f, center = Offset(fx, tubTop - 10f))
-            }
-            for (b in 0..8) {
-                val angle = (b * 40f + p * 360f) * (PI.toFloat() / 180f)
-                val radius = 48f + (b % 3) * 22f
-                val bx = w * 0.50f + cos(angle) * radius
-                val by = (catPawsY - 58f) + sin(angle) * (radius * 0.55f)
-                drawCircle(Color.White.copy(alpha = 0.85f), radius = 12f + (b % 3) * 5f, center = Offset(bx, by))
-                drawCircle(Color(0xFF81D4FA), radius = 12f + (b % 3) * 5f, center = Offset(bx, by), style = Stroke(width = 2f))
+                // Fluffy soap foam along the top of the bathtub + floating iridescent bubbles
+                for (f in 0..7) {
+                    val fx = tubLeft + 9f * dpPx + f * ((tubW - 18f * dpPx) / 7f)
+                    drawCircle(Color.White, radius = (8f + (f % 2) * 2.5f) * dpPx, center = Offset(fx, tubTop - 5f * dpPx))
+                }
+                for (b in 0..8) {
+                    val angle = (b * 40f + p * 360f) * (PI.toFloat() / 180f)
+                    val radius = (28f + (b % 3) * 13f) * dpPx
+                    val bx = w * 0.50f + cos(angle) * radius
+                    val by = (catPawsY - 34f * dpPx) + sin(angle) * (radius * 0.55f)
+                    drawCircle(Color.White.copy(alpha = 0.85f), radius = (6.5f + (b % 3) * 2.5f) * dpPx, center = Offset(bx, by))
+                    drawCircle(Color(0xFF81D4FA), radius = (6.5f + (b % 3) * 2.5f) * dpPx, center = Offset(bx, by), style = Stroke(width = 1.2f * dpPx))
+                }
             }
         }
 
         PetAction.CARDBOARD_BOX -> {
             // Cardboard Box Train on wheels + Rope starting at the box hitch knot and ending in the user's hand!
             val trainCenterX = w * (0.50f + boxTrainXFraction)
-            val boxW = 165f
-            val boxH = 74f
+            val boxW = 118f * dpPx
+            val boxH = 48f * dpPx
             val boxLeft = trainCenterX - boxW / 2f
-            val boxTop = catPawsY - 52f
+            val boxTop = catPawsY - 36f * dpPx
             val dir = if (boxTrainDirection >= 0f) 1f else -1f
 
             // Cardboard Box Train Car front panel
@@ -1964,125 +3987,138 @@ private fun DrawScope.drawActivePropForegroundLayer(
                 color = Color(0xFFD7A86E),
                 topLeft = Offset(boxLeft, boxTop),
                 size = Size(boxW, boxH),
-                cornerRadius = CornerRadius(12f, 12f)
+                cornerRadius = CornerRadius(7f * dpPx, 7f * dpPx)
             )
             // Top folded cardboard rim & decorative train stripe
             drawRoundRect(
                 color = Color(0xFFB8864B),
-                topLeft = Offset(boxLeft - 4f, boxTop),
-                size = Size(boxW + 8f, 16f),
-                cornerRadius = CornerRadius(8f, 8f)
+                topLeft = Offset(boxLeft - 2.5f * dpPx, boxTop),
+                size = Size(boxW + 5f * dpPx, 10f * dpPx),
+                cornerRadius = CornerRadius(5f * dpPx, 5f * dpPx)
             )
             drawRect(
                 color = propColor,
-                topLeft = Offset(boxLeft + 6f, boxTop + 28f),
-                size = Size(boxW - 12f, 14f)
+                topLeft = Offset(boxLeft + 4f * dpPx, boxTop + 18f * dpPx),
+                size = Size(boxW - 8f * dpPx, 9f * dpPx)
             )
             // Little cardboard train smokestack on the front end of the box train
-            val stackX = if (dir > 0f) boxLeft + boxW - 26f else boxLeft + 10f
+            val stackX = if (dir > 0f) boxLeft + boxW - 18f * dpPx else boxLeft + 7f * dpPx
             drawRoundRect(
                 color = Color(0xFF8D6E63),
-                topLeft = Offset(stackX, boxTop - 22f),
-                size = Size(16f, 24f),
-                cornerRadius = CornerRadius(4f, 4f)
+                topLeft = Offset(stackX, boxTop - 13f * dpPx),
+                size = Size(10f * dpPx, 14f * dpPx),
+                cornerRadius = CornerRadius(2.5f * dpPx, 2.5f * dpPx)
             )
             // Cardboard/Wooden Train Wheels with rotating spokes
-            val wheelRadius = 18f
-            val wheelY = boxTop + boxH - 2f
-            val wheelXs = listOf(boxLeft + 34f, boxLeft + boxW - 34f)
+            val wheelRadius = 11f * dpPx
+            val wheelY = boxTop + boxH - 1.5f * dpPx
+            val wheelXs = listOf(boxLeft + 22f * dpPx, boxLeft + boxW - 22f * dpPx)
             val wheelAngle = boxTrainXFraction * 18f + p * 6f
             wheelXs.forEach { wx ->
                 drawCircle(Color(0xFF4E342E), radius = wheelRadius, center = Offset(wx, wheelY))
-                drawCircle(Color(0xFFFFD54F), radius = wheelRadius - 4f, center = Offset(wx, wheelY), style = Stroke(width = 3f))
+                drawCircle(Color(0xFFFFD54F), radius = wheelRadius - 2.5f * dpPx, center = Offset(wx, wheelY), style = Stroke(width = 2f * dpPx))
                 drawLine(
                     color = Color(0xFFFFD54F),
-                    start = Offset(wx - cos(wheelAngle) * 11f, wheelY - sin(wheelAngle) * 11f),
-                    end = Offset(wx + cos(wheelAngle) * 11f, wheelY + sin(wheelAngle) * 11f),
-                    strokeWidth = 3f
+                    start = Offset(wx - cos(wheelAngle) * 6.5f * dpPx, wheelY - sin(wheelAngle) * 6.5f * dpPx),
+                    end = Offset(wx + cos(wheelAngle) * 6.5f * dpPx, wheelY + sin(wheelAngle) * 6.5f * dpPx),
+                    strokeWidth = 2f * dpPx
                 )
-                drawCircle(Color(0xFFD7A86E), radius = 5f, center = Offset(wx, wheelY))
+                drawCircle(Color(0xFFD7A86E), radius = 3f * dpPx, center = Offset(wx, wheelY))
             }
 
             // ROPE: Starting with rope knot on the front of the Cardboard Box Train and ending at the rope loop in your Hand!
             val ropeStartX = if (dir > 0f) boxLeft + boxW else boxLeft
             val ropeStartY = boxTop + boxH * 0.52f
-            val handX = (ropeStartX + dir * (w * 0.22f)).coerceIn(36f, w - 36f)
-            val handY = boxTop + 8f + sin(p * PI.toFloat() * 4f) * 5f
+            val handX = (ropeStartX + dir * (w * 0.22f)).coerceIn(22f * dpPx, w - 22f * dpPx)
+            val handY = boxTop + 5f * dpPx + sin(p * PI.toFloat() * 4f) * 3f * dpPx
 
             // Starting Rope Hitch Eyelet & Knot on the Cardboard Box
-            drawCircle(Color(0xFF78909C), radius = 7f, center = Offset(ropeStartX, ropeStartY), style = Stroke(width = 3.5f))
-            drawCircle(Color(0xFFC89D66), radius = 6.5f, center = Offset(ropeStartX + dir * 4f, ropeStartY))
+            drawCircle(Color(0xFF78909C), radius = 4f * dpPx, center = Offset(ropeStartX, ropeStartY), style = Stroke(width = 2f * dpPx))
+            drawCircle(Color(0xFFC89D66), radius = 3.8f * dpPx, center = Offset(ropeStartX + dir * 2.5f * dpPx, ropeStartY))
 
             // Braided Rope Path from Box Hitch to User's Hand
             val ropePath = Path().apply {
-                moveTo(ropeStartX + dir * 4f, ropeStartY)
+                moveTo(ropeStartX + dir * 2.5f * dpPx, ropeStartY)
                 quadraticTo(
                     (ropeStartX + handX) / 2f,
-                    maxOf(ropeStartY, handY) + 18f,
-                    handX - dir * 10f,
+                    maxOf(ropeStartY, handY) + 11f * dpPx,
+                    handX - dir * 6f * dpPx,
                     handY
                 )
             }
             drawPath(
                 path = ropePath,
                 color = Color(0xFF8D6E63),
-                style = Stroke(width = 8f, cap = StrokeCap.Round)
+                style = Stroke(width = 4.5f * dpPx, cap = StrokeCap.Round)
             )
             drawPath(
                 path = ropePath,
                 color = Color(0xFFD7B377),
-                style = Stroke(width = 4.5f, cap = StrokeCap.Round)
+                style = Stroke(width = 2.6f * dpPx, cap = StrokeCap.Round)
             )
 
             // Ending Rope Handle Loop & Knot held by the User's Hand
-            val ropeEndX = handX - dir * 10f
+            val ropeEndX = handX - dir * 6f * dpPx
             drawCircle(
                 color = Color(0xFFD7B377),
-                radius = 10f,
+                radius = 5.5f * dpPx,
                 center = Offset(ropeEndX, handY),
-                style = Stroke(width = 4.5f)
+                style = Stroke(width = 2.6f * dpPx)
             )
-            drawCircle(Color(0xFF8D6E63), radius = 5.5f, center = Offset(ropeEndX, handY))
+            drawCircle(Color(0xFF8D6E63), radius = 3f * dpPx, center = Offset(ropeEndX, handY))
 
             // User's Pulling Hand gripping the end of the rope
             drawRoundRect(
                 color = Color(0xFFFFCCBC),
-                topLeft = Offset(handX - 18f, handY - 16f),
-                size = Size(36f, 30f),
-                cornerRadius = CornerRadius(12f, 12f)
+                topLeft = Offset(handX - 10f * dpPx, handY - 9f * dpPx),
+                size = Size(20f * dpPx, 17f * dpPx),
+                cornerRadius = CornerRadius(7f * dpPx, 7f * dpPx)
             )
             drawRoundRect(
                 color = Color(0xFFD78A76),
-                topLeft = Offset(handX - 18f, handY - 16f),
-                size = Size(36f, 30f),
-                cornerRadius = CornerRadius(12f, 12f),
-                style = Stroke(width = 2.5f)
+                topLeft = Offset(handX - 10f * dpPx, handY - 9f * dpPx),
+                size = Size(20f * dpPx, 17f * dpPx),
+                cornerRadius = CornerRadius(7f * dpPx, 7f * dpPx),
+                style = Stroke(width = 1.5f * dpPx)
             )
             // Curled fingers gripping the rope handle
             for (f in -1..1) {
                 drawRoundRect(
                     color = Color(0xFFFFAB91),
-                    topLeft = Offset(handX - 6f + f * 7f, handY - 6f),
-                    size = Size(6f, 14f),
-                    cornerRadius = CornerRadius(3f, 3f)
+                    topLeft = Offset(handX - 3.5f * dpPx + f * 4f * dpPx, handY - 3.5f * dpPx),
+                    size = Size(3.5f * dpPx, 8f * dpPx),
+                    cornerRadius = CornerRadius(2f * dpPx, 2f * dpPx)
                 )
             }
         }
 
         PetAction.KNOCK_WATER_CUP -> {
             // A Cup of Water spawns on the random prop; the cat swats it down, it spills, and the water dries fast!
+            val catioLayout = if (selectedRoom == HouseRoom.OUTDOOR_CATIO) {
+                computeCatioLayoutDp(w / dpPx, h / dpPx)
+            } else {
+                null
+            }
             val surfaceX = when (waterCupPropIndex) {
-                0 -> w * 0.25f // Left Cat Tree Mid-Perch edge
-                1 -> w * 0.59f // Center Furniture edge
-                else -> w * 0.77f // Right Side Table edge
+                0 -> if (catioLayout != null) {
+                    (catioLayout.leftCenterXDp + catioLayout.towerShelfWidthDp * 0.35f) * dpPx
+                } else {
+                    w * 0.25f
+                }
+                1 -> w * 0.59f
+                else -> (w * 0.72f + 18f * dpPx).coerceAtMost(w - 28f * dpPx)
             }
             val surfaceY = when (waterCupPropIndex) {
-                0 -> h * 0.52f
+                0 -> if (catioLayout != null) {
+                    catioLayout.midShelfYDp * dpPx
+                } else {
+                    h * 0.52f
+                }
                 1 -> h * 0.59f
                 else -> h * 0.61f
             }
-            val floorLandingX = (surfaceX + 36f).coerceAtMost(w - 42f)
-            val floorLandingY = catPawsY + 6f
+            val floorLandingX = (surfaceX + 22f * dpPx).coerceAtMost(w - 26f * dpPx)
+            val floorLandingY = catPawsY + 3f * dpPx
 
             val cupCenterX: Float
             val cupCenterY: Float
@@ -2093,23 +4129,23 @@ private fun DrawScope.drawActivePropForegroundLayer(
                 p < 0.28f -> {
                     // Phase 1: Cup sits upright on the prop full of water
                     cupCenterX = surfaceX
-                    cupCenterY = surfaceY - 18f
+                    cupCenterY = surfaceY - 11f * dpPx
                     cupRotationDeg = 0f
                     waterInsideCup = 1f
                 }
                 p < 0.44f -> {
                     // Phase 2: Cat swats the cup with its paw; cup tips over the edge of the prop!
                     val tipT = (p - 0.28f) / 0.16f
-                    cupCenterX = surfaceX + tipT * 18f
-                    cupCenterY = surfaceY - 14f + tipT * 10f
+                    cupCenterX = surfaceX + tipT * 11f * dpPx
+                    cupCenterY = surfaceY - 8.5f * dpPx + tipT * 6f * dpPx
                     cupRotationDeg = tipT * 92f
                     waterInsideCup = (1f - tipT * 0.6f).coerceAtLeast(0.2f)
                 }
                 p < 0.62f -> {
                     // Phase 3: Cup tumbles down to the floor and spills its water!
                     val fallT = (p - 0.44f) / 0.18f
-                    cupCenterX = surfaceX + 18f + fallT * (floorLandingX - (surfaceX + 18f))
-                    cupCenterY = (surfaceY - 4f) + (fallT * fallT) * (floorLandingY - (surfaceY - 4f))
+                    cupCenterX = surfaceX + 11f * dpPx + fallT * (floorLandingX - (surfaceX + 11f * dpPx))
+                    cupCenterY = (surfaceY - 2.5f * dpPx) + (fallT * fallT) * (floorLandingY - (surfaceY - 2.5f * dpPx))
                     cupRotationDeg = 92f + fallT * 18f
                     waterInsideCup = 0f
                 }
@@ -2129,8 +4165,8 @@ private fun DrawScope.drawActivePropForegroundLayer(
                     else -> (1f - ((p - 0.62f) / 0.36f)).coerceIn(0f, 1f)
                 }
                 if (puddleScale > 0.02f) {
-                    val puddleW = 115f * puddleScale
-                    val puddleH = 28f * puddleScale
+                    val puddleW = 68f * dpPx * puddleScale
+                    val puddleH = 16f * dpPx * puddleScale
                     drawOval(
                         color = Color(0xFF29B6F6).copy(alpha = (0.72f * puddleScale).coerceIn(0f, 0.75f)),
                         topLeft = Offset(floorLandingX - puddleW * 0.35f, floorLandingY - puddleH * 0.4f),
@@ -2146,13 +4182,13 @@ private fun DrawScope.drawActivePropForegroundLayer(
                 if (p >= 0.62f && puddleScale > 0.05f) {
                     val evapProgress = (p - 0.62f) / 0.38f
                     for (wisp in -1..1) {
-                        val wx = floorLandingX + 18f + wisp * 20f
-                        val wy = floorLandingY - 12f - evapProgress * 32f
+                        val wx = floorLandingX + 10f * dpPx + wisp * 11f * dpPx
+                        val wy = floorLandingY - 7f * dpPx - evapProgress * 18f * dpPx
                         drawLine(
                             color = Color(0xFF81D4FA).copy(alpha = (1f - evapProgress).coerceIn(0f, 0.8f)),
-                            start = Offset(wx, wy + 12f),
-                            end = Offset(wx + sin(p * 20f + wisp) * 5f, wy),
-                            strokeWidth = 2.5f,
+                            start = Offset(wx, wy + 7f * dpPx),
+                            end = Offset(wx + sin(p * 20f + wisp) * 3f * dpPx, wy),
+                            strokeWidth = 1.6f * dpPx,
                             cap = StrokeCap.Round
                         )
                     }
@@ -2163,9 +4199,9 @@ private fun DrawScope.drawActivePropForegroundLayer(
             if (p in 0.34f..0.62f) {
                 drawLine(
                     color = Color(0xFF4FC3F7).copy(alpha = 0.78f),
-                    start = Offset(cupCenterX + 10f, cupCenterY),
-                    end = Offset(floorLandingX + 10f, floorLandingY),
-                    strokeWidth = 6f,
+                    start = Offset(cupCenterX + 6f * dpPx, cupCenterY),
+                    end = Offset(floorLandingX + 6f * dpPx, floorLandingY),
+                    strokeWidth = 3.5f * dpPx,
                     cap = StrokeCap.Round
                 )
             }
@@ -2177,42 +4213,42 @@ private fun DrawScope.drawActivePropForegroundLayer(
                 // Glass cup body
                 drawRoundRect(
                     color = Color.White.copy(alpha = 0.78f),
-                    topLeft = Offset(cupCenterX - 14f, cupCenterY - 18f),
-                    size = Size(28f, 36f),
-                    cornerRadius = CornerRadius(5f, 5f)
+                    topLeft = Offset(cupCenterX - 8.5f * dpPx, cupCenterY - 11f * dpPx),
+                    size = Size(17f * dpPx, 22f * dpPx),
+                    cornerRadius = CornerRadius(3f * dpPx, 3f * dpPx)
                 )
                 // Blue water inside the cup before it finishes spilling
                 if (waterInsideCup > 0.05f) {
-                    val waterH = 26f * waterInsideCup
+                    val waterH = 16f * dpPx * waterInsideCup
                     drawRoundRect(
                         color = Color(0xFF29B6F6).copy(alpha = 0.85f),
-                        topLeft = Offset(cupCenterX - 11f, cupCenterY + 15f - waterH),
-                        size = Size(22f, waterH),
-                        cornerRadius = CornerRadius(4f, 4f)
+                        topLeft = Offset(cupCenterX - 6.5f * dpPx, cupCenterY + 9f * dpPx - waterH),
+                        size = Size(13f * dpPx, waterH),
+                        cornerRadius = CornerRadius(2.5f * dpPx, 2.5f * dpPx)
                     )
                 }
                 // Glass cup rim & outline
                 drawRoundRect(
                     color = Color(0xFF81D4FA),
-                    topLeft = Offset(cupCenterX - 14f, cupCenterY - 18f),
-                    size = Size(28f, 36f),
-                    cornerRadius = CornerRadius(5f, 5f),
-                    style = Stroke(width = 3f)
+                    topLeft = Offset(cupCenterX - 8.5f * dpPx, cupCenterY - 11f * dpPx),
+                    size = Size(17f * dpPx, 22f * dpPx),
+                    cornerRadius = CornerRadius(3f * dpPx, 3f * dpPx),
+                    style = Stroke(width = 1.8f * dpPx)
                 )
             }
         }
 
         PetAction.CHASE_LASER -> {
             val laserX = w * 0.5f + sin(p * PI.toFloat() * 4f) * (w * 0.28f)
-            val laserY = catPawsY - 8f + cos(p * PI.toFloat() * 6f) * 18f
+            val laserY = catPawsY - 5f * dpPx + cos(p * PI.toFloat() * 6f) * 10f * dpPx
             drawCircle(
                 color = Color(0xFFFF1744).copy(alpha = 0.35f),
-                radius = 18f,
+                radius = 11f * dpPx,
                 center = Offset(laserX, laserY)
             )
             drawCircle(
                 color = Color(0xFFFF1744),
-                radius = 8f,
+                radius = 4.8f * dpPx,
                 center = Offset(laserX, laserY)
             )
         }
@@ -2220,36 +4256,36 @@ private fun DrawScope.drawActivePropForegroundLayer(
         PetAction.FEATHER_WAND -> {
             val leap = abs(sin(p * PI.toFloat() * 2f))
             val isBiting = leap > 0.40f
-            val tugY = if (isBiting) 16f * abs(sin(p * PI.toFloat() * 8f)) else 0f
-            val featherX = w * 0.5f + sin(p * PI.toFloat() * 4f) * 45f
-            val featherY = h * 0.32f + cos(p * PI.toFloat() * 4f) * 18f + tugY
+            val tugY = if (isBiting) 9f * dpPx * abs(sin(p * PI.toFloat() * 8f)) else 0f
+            val featherX = w * 0.5f + sin(p * PI.toFloat() * 4f) * 26f * dpPx
+            val featherY = h * 0.32f + cos(p * PI.toFloat() * 4f) * 10f * dpPx + tugY
 
             // Wand handle and flexible string pulling down when cat bites!
             drawLine(
                 color = Color(0xFF8D6E63),
                 start = Offset(w * 0.75f, 0f),
                 end = Offset(featherX, featherY),
-                strokeWidth = if (isBiting) 4.5f else 3f
+                strokeWidth = if (isBiting) 2.6f * dpPx else 1.8f * dpPx
             )
             // Fluffy feather being played with and bitten
             drawOval(
                 color = propColor,
-                topLeft = Offset(featherX - 14f, featherY),
-                size = Size(28f, 48f)
+                topLeft = Offset(featherX - 8f * dpPx, featherY),
+                size = Size(16f * dpPx, 28f * dpPx)
             )
             // Secondary colored fluff tips
             drawOval(
                 color = Color.White.copy(alpha = 0.85f),
-                topLeft = Offset(featherX - 8f, featherY + 14f),
-                size = Size(16f, 26f)
+                topLeft = Offset(featherX - 4.5f * dpPx, featherY + 8f * dpPx),
+                size = Size(9f * dpPx, 15f * dpPx)
             )
             if (isBiting) {
                 // Playful chomp sparkles around the cat's mouth and feather tip!
                 for (s in -1..1) {
                     drawCircle(
                         color = Color(0xFFFFD54F),
-                        radius = 4f,
-                        center = Offset(featherX + s * 14f, featherY + 44f)
+                        radius = 2.4f * dpPx,
+                        center = Offset(featherX + s * 8f * dpPx, featherY + 25f * dpPx)
                     )
                 }
             }
@@ -2265,23 +4301,23 @@ private fun DrawScope.drawActivePropForegroundLayer(
             val shadowAngle = spinPhase * PI.toFloat() * 6f + 0.45f
             val shadowDist = if (p in 0.22f..0.82f) (w * 0.24f) else (w * 0.12f)
             val shadowX = w * 0.5f + sin(shadowAngle) * shadowDist
-            val shadowY = catPawsY - 4f + cos(shadowAngle) * 16f
+            val shadowY = catPawsY - 2f * dpPx + cos(shadowAngle) * 9f * dpPx
 
             // Shadow ellipse on rug
             drawOval(
                 color = Color(0xFF263238).copy(alpha = 0.45f),
-                topLeft = Offset(shadowX - 34f, shadowY - 14f),
-                size = Size(68f, 28f)
+                topLeft = Offset(shadowX - 20f * dpPx, shadowY - 8f * dpPx),
+                size = Size(40f * dpPx, 16f * dpPx)
             )
             // Cute shadow ears poking up
             val earPath = Path().apply {
-                moveTo(shadowX - 18f, shadowY - 10f)
-                lineTo(shadowX - 26f, shadowY - 24f)
-                lineTo(shadowX - 10f, shadowY - 12f)
+                moveTo(shadowX - 10.5f * dpPx, shadowY - 6f * dpPx)
+                lineTo(shadowX - 15f * dpPx, shadowY - 14f * dpPx)
+                lineTo(shadowX - 6f * dpPx, shadowY - 7f * dpPx)
                 close()
-                moveTo(shadowX + 10f, shadowY - 12f)
-                lineTo(shadowX + 26f, shadowY - 24f)
-                lineTo(shadowX + 18f, shadowY - 10f)
+                moveTo(shadowX + 6f * dpPx, shadowY - 7f * dpPx)
+                lineTo(shadowX + 15f * dpPx, shadowY - 14f * dpPx)
+                lineTo(shadowX + 10.5f * dpPx, shadowY - 6f * dpPx)
                 close()
             }
             drawPath(earPath, color = Color(0xFF263238).copy(alpha = 0.45f))
@@ -2291,9 +4327,9 @@ private fun DrawScope.drawActivePropForegroundLayer(
                 val pawSwipePhase = (p * 10f) % 1f
                 drawCircle(
                     color = Color.White.copy(alpha = 0.55f * (1f - pawSwipePhase)),
-                    radius = 12f + pawSwipePhase * 22f,
+                    radius = 7f * dpPx + pawSwipePhase * 13f * dpPx,
                     center = Offset(shadowX, shadowY),
-                    style = Stroke(width = 2.5f)
+                    style = Stroke(width = 1.6f * dpPx)
                 )
             }
         }
@@ -2308,19 +4344,98 @@ private fun DrawScope.drawActivePropForegroundLayer(
                 val sy = h * (0.18f + ((i * 0.23f + trailPhase * 0.4f) % 0.68f))
                 drawLine(
                     color = Color(0xFFFFD54F).copy(alpha = 0.75f),
-                    start = Offset(sx - 38f, sy),
-                    end = Offset(sx + 38f, sy - 12f),
-                    strokeWidth = 4.5f,
+                    start = Offset(sx - 22f * dpPx, sy),
+                    end = Offset(sx + 22f * dpPx, sy - 7f * dpPx),
+                    strokeWidth = 2.6f * dpPx,
                     cap = StrokeCap.Round
                 )
             }
             for (d in -1..1) {
                 drawCircle(
                     color = Color.White.copy(alpha = 0.65f),
-                    radius = 22f + abs(d) * 8f,
-                    center = Offset(zoomCenterX + d * 36f, zoomCenterY + 24f),
-                    style = Stroke(width = 3.5f)
+                    radius = (13f + abs(d) * 5f) * dpPx,
+                    center = Offset(zoomCenterX + d * 21f * dpPx, zoomCenterY + 14f * dpPx),
+                    style = Stroke(width = 2f * dpPx)
                 )
+            }
+        }
+
+        PetAction.WAIT_AND_POUNCE -> {
+            // Animated clockwork mouse target that scurries until Luna pounces & catches it at p = 0.72!
+            val catchXDp = maxOf((w / dpPx) * 0.20f, 42f)
+            val baseTargetX = w * 0.5f + catchXDp * dpPx
+            val isCaught = p >= 0.72f
+            val scurryX = if (isCaught) 0f else sin(p * PI.toFloat() * 10f) * 10f * dpPx
+            val scurryY = if (isCaught) 0f else abs(sin(p * PI.toFloat() * 8f)) * 4f * dpPx
+            val targetX = baseTargetX + scurryX
+            val targetY = catPawsY - 4f * dpPx - scurryY
+
+            val targetAlpha = when {
+                p < 0.08f -> (p / 0.08f).coerceIn(0f, 1f)
+                p > 0.88f -> ((1f - p) / 0.12f).coerceIn(0f, 1f)
+                else -> 1f
+            }
+            if (targetAlpha > 0.02f) {
+                // Curled clockwork mouse tail
+                drawLine(
+                    color = Color(0xFFEF9A9A).copy(alpha = targetAlpha),
+                    start = Offset(targetX + 10f * dpPx, targetY),
+                    end = Offset(targetX + 20f * dpPx, targetY - 5f * dpPx + sin(p * 24f) * 3f * dpPx),
+                    strokeWidth = 2.2f * dpPx,
+                    cap = StrokeCap.Round
+                )
+                // Mouse body & cute ears
+                drawOval(
+                    color = Color(0xFFB0BEC5).copy(alpha = targetAlpha),
+                    topLeft = Offset(targetX - 12f * dpPx, targetY - 7f * dpPx),
+                    size = Size(24f * dpPx, 14f * dpPx)
+                )
+                drawCircle(Color(0xFF90A4AE).copy(alpha = targetAlpha), radius = 4f * dpPx, center = Offset(targetX - 8f * dpPx, targetY - 8f * dpPx))
+                drawCircle(Color(0xFFE91E63).copy(alpha = targetAlpha), radius = 2f * dpPx, center = Offset(targetX - 11f * dpPx, targetY - 1f * dpPx))
+            }
+
+            // Catch impact ring & golden sparkles on pounce landing (p in 0.72..0.90)
+            if (p in 0.72f..0.90f) {
+                val ringT = ((p - 0.72f) / 0.18f).coerceIn(0f, 1f)
+                drawCircle(
+                    color = Color(0xFFFFD54F).copy(alpha = 0.85f * (1f - ringT)),
+                    radius = (12f + ringT * 28f) * dpPx,
+                    center = Offset(baseTargetX, catPawsY - 2f * dpPx),
+                    style = Stroke(width = 2.5f * dpPx)
+                )
+                for (s in -2..2) {
+                    val sx = baseTargetX + s * 11f * dpPx * (0.4f + ringT)
+                    val sy = catPawsY - 12f * dpPx - ringT * 22f * dpPx + abs(s) * 4f * dpPx
+                    drawCircle(
+                        color = Color(0xFFFFCA28).copy(alpha = (1f - ringT).coerceIn(0f, 1f)),
+                        radius = 3f * dpPx,
+                        center = Offset(sx, sy)
+                    )
+                }
+            }
+        }
+
+        PetAction.GO_HIDE_BURST -> {
+            // NO spawned cover objects or opacity hiding — the persistent room object itself conceals Cutie Kat!
+            // Draw only light playful kinetic sparkles & dust puffs from the real hiding object as she springs out!
+            if (p in 0.74f..0.88f) {
+                val spot = computeRoomHidingSpotDp(selectedRoom, w / dpPx, h / dpPx)
+                val originX = (if (spot.enterFromRight) spot.entryXDp else spot.hideCenterXDp) * dpPx
+                val originY = (if (spot.enterFromRight) spot.concealedCatCenterYDp else spot.objectTopDp) * dpPx
+                val burstT = ((p - 0.74f) / 0.14f).coerceIn(0f, 1f)
+                val fade = (1f - burstT).coerceIn(0f, 1f)
+                for (ray in 0..7) {
+                    val angle = (ray * 45f) * (PI.toFloat() / 180f)
+                    val rStart = (12f + burstT * 20f) * dpPx
+                    val rEnd = rStart + 18f * dpPx
+                    drawLine(
+                        color = if (ray % 2 == 0) Color(0xFFFFD54F).copy(alpha = fade) else Color(0xFF81D4FA).copy(alpha = fade),
+                        start = Offset(originX + cos(angle) * rStart, originY + sin(angle) * rStart),
+                        end = Offset(originX + cos(angle) * rEnd, originY + sin(angle) * rEnd),
+                        strokeWidth = 2.6f * dpPx,
+                        cap = StrokeCap.Round
+                    )
+                }
             }
         }
 
@@ -2329,32 +4444,64 @@ private fun DrawScope.drawActivePropForegroundLayer(
 }
 
 @Composable
-private fun CatCustomizationDialog(
+internal fun CatCustomizationDialog(
+    catName: String,
     primaryColor: Color,
     secondaryColor: Color,
     eyeColor: Color,
+    rightEyeColor: Color,
+    equippedAccessory: CatAccessory = CatAccessory.NONE,
     propColor: Color,
+    bedColor: Color = CatCustomizationCatalog.DEFAULT_BED_COLOR,
     selectedRoom: HouseRoom,
     pawCoins: Int,
     unlockedIds: Set<String>,
     onUnlockItem: (String, Int) -> Boolean,
     onSelectCatProfile: (CatProfile) -> Unit,
-    onSelectPrimaryColor: (Color) -> Unit,
-    onSelectSecondaryColor: (Color) -> Unit,
     onSelectPropColor: (Color) -> Unit,
+    onSelectBedColor: (Color) -> Unit = {},
     onSelectRoom: (HouseRoom) -> Unit,
     onDismiss: () -> Unit
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
+    var unlockHint by remember { mutableStateOf<String?>(null) }
     val tabs = listOf("🐱 Cats", "🏡 Rooms", "🧶 Props")
+    val previewClock = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        previewClock.animateTo(
+            targetValue = 60f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(60_000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            )
+        )
+    }
+    val previewPose = remember(previewClock.value) {
+        val t = previewClock.value
+        val blink = (t % 3.6f) in 3.40f..3.54f
+        CatArticulationPose(
+            spineArch = sin(t * 2.2f) * 0.12f,
+            headTiltDeg = sin(t * 1.1f) * 6f,
+            earTwitchDeg = sin(t * 3.1f) * 3f,
+            tailPhase = t * 2.6f,
+            tailExcitement = 0.85f,
+            tailPose = CatTailPose.CURIOUS_QUESTION,
+            eyeState = if (blink) CatEyeState.HAPPY_CLOSED else CatEyeState.NORMAL,
+            blushIntensity = 0.55f
+        )
+    }
 
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
         Surface(
             modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(28.dp)),
+                .fillMaxWidth(0.92f)
+                .clip(RoundedCornerShape(28.dp))
+                .border(2.dp, GhibliGold.copy(alpha = 0.50f), RoundedCornerShape(28.dp)),
             shape = RoundedCornerShape(28.dp),
-            color = CatCream
+            color = GhibliWashi
         ) {
             Column(
                 modifier = Modifier
@@ -2390,7 +4537,7 @@ private fun CatCustomizationDialog(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                // Live Preview of the Articulated Cat with Cat-Type-Specific Pattern & Coat (uncropped & centered)
+                // Live Preview of the Articulated Cat with Cat-Type-Specific Pattern, Coat & Equipped Accessory (uncropped & centered)
                 Surface(
                     shape = RoundedCornerShape(20.dp),
                     color = selectedRoom.wallColor,
@@ -2408,6 +4555,9 @@ private fun CatCustomizationDialog(
                             primaryColor = primaryColor,
                             secondaryColor = secondaryColor,
                             eyeColor = eyeColor,
+                            rightEyeColor = rightEyeColor,
+                            accessory = equippedAccessory,
+                            pose = previewPose,
                             modifier = Modifier.fillMaxSize()
                         )
                     }
@@ -2427,7 +4577,10 @@ private fun CatCustomizationDialog(
                         Surface(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(16.dp))
-                                .clickable { selectedTab = index },
+                                .clickable {
+                                    selectedTab = index
+                                    unlockHint = null
+                                },
                             shape = RoundedCornerShape(16.dp),
                             color = if (active) CatOrange else CatSurface
                         ) {
@@ -2442,12 +4595,29 @@ private fun CatCustomizationDialog(
                     }
                 }
 
+                unlockHint?.let { hint ->
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color(0xFFFFECB3),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = hint,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = CatBrownText,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+
                 Spacer(modifier = Modifier.height(12.dp))
 
                 when (selectedTab) {
                     0 -> {
                         Text(
-                            text = "Pick Cat Type (Pattern color is chosen automatically per cat type)",
+                            text = "Pick Cat Type (Pattern & eye colors match each breed)",
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 12.sp,
                             color = CatBrownText.copy(alpha = 0.8f),
@@ -2457,18 +4627,31 @@ private fun CatCustomizationDialog(
                         )
                         // Pick Between Cats
                         CatCustomizationCatalog.catProfiles.forEach { profile ->
-                            val isUnlocked = profile.costCoins == 0 || unlockedIds.contains(profile.id)
+                            val catUnlockKey = "cat_${profile.id}"
+                            val isUnlocked = profile.costCoins == 0 ||
+                                unlockedIds.contains(catUnlockKey) ||
+                                unlockedIds.contains(profile.id)
+                            val isSelected = profile.name == catName
                             Surface(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(vertical = 4.dp)
                                     .clip(RoundedCornerShape(16.dp))
+                                    .border(
+                                        width = if (isSelected) 2.dp else 0.dp,
+                                        color = if (isSelected) CatOrange else Color.Transparent,
+                                        shape = RoundedCornerShape(16.dp)
+                                    )
                                     .clickable {
                                         if (isUnlocked) {
+                                            unlockHint = null
                                             onSelectCatProfile(profile)
-                                        } else if (onUnlockItem(profile.id, profile.costCoins)) {
+                                        } else if (onUnlockItem(catUnlockKey, profile.costCoins)) {
+                                            unlockHint = null
                                             CatSoundEngine.playUnlockChime()
                                             onSelectCatProfile(profile)
+                                        } else {
+                                            unlockHint = "Need 🐾${profile.costCoins - pawCoins} more Paw Coins for ${profile.name}!"
                                         }
                                     },
                                 shape = RoundedCornerShape(16.dp),
@@ -2492,6 +4675,7 @@ private fun CatCustomizationDialog(
                                             primaryColor = profile.defaultPrimary,
                                             secondaryColor = profile.defaultSecondary,
                                             eyeColor = profile.eyeColor,
+                                            rightEyeColor = profile.rightEyeColor,
                                             modifier = Modifier.fillMaxSize()
                                         )
                                     }
@@ -2513,7 +4697,11 @@ private fun CatCustomizationDialog(
                                         )
                                     }
                                     Text(
-                                        text = if (isUnlocked) "Select" else "🔓 🐾${profile.costCoins}",
+                                        text = when {
+                                            isSelected -> "✓ Active"
+                                            isUnlocked -> "Select"
+                                            else -> "🔓 🐾${profile.costCoins}"
+                                        },
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 13.sp,
                                         color = CatOrangeDark
@@ -2540,10 +4728,14 @@ private fun CatCustomizationDialog(
                                     )
                                     .clickable {
                                         if (isUnlocked) {
+                                            unlockHint = null
                                             onSelectRoom(room)
                                         } else if (onUnlockItem(room.id, room.costCoins)) {
+                                            unlockHint = null
                                             CatSoundEngine.playUnlockChime()
                                             onSelectRoom(room)
+                                        } else {
+                                            unlockHint = "Need 🐾${room.costCoins - pawCoins} more Paw Coins for ${room.title}!"
                                         }
                                     },
                                 shape = RoundedCornerShape(16.dp),
@@ -2599,11 +4791,33 @@ private fun CatCustomizationDialog(
                             unlockedIds = unlockedIds,
                             onSelect = { swatch ->
                                 if (swatch.costCoins == 0 || unlockedIds.contains(swatch.id)) {
+                                    unlockHint = null
                                     onSelectPropColor(swatch.color)
                                 } else if (onUnlockItem(swatch.id, swatch.costCoins)) {
+                                    unlockHint = null
                                     CatSoundEngine.playUnlockChime()
                                     onSelectPropColor(swatch.color)
+                                } else {
+                                    unlockHint = "Need 🐾${swatch.costCoins - pawCoins} more Paw Coins for ${swatch.name}!"
                                 }
+                            }
+                        )
+                        Spacer(modifier = Modifier.height(14.dp))
+                        Text(
+                            text = "🛏️ Bedroom Bed Sheet Color",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp,
+                            color = CatBrownText,
+                            modifier = Modifier.align(Alignment.Start)
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        ColorSwatchRow(
+                            swatches = CatCustomizationCatalog.bedColors,
+                            selectedColor = bedColor,
+                            unlockedIds = unlockedIds,
+                            onSelect = { swatch ->
+                                unlockHint = null
+                                onSelectBedColor(swatch.color)
                             }
                         )
                     }
@@ -2660,7 +4874,9 @@ private fun ColorSwatchRow(
                     contentAlignment = Alignment.Center
                 ) {
                     if (isSelected) {
-                        Text(text = "✓", color = Color.White, fontWeight = FontWeight.ExtraBold)
+                        val luma = swatch.color.red * 0.299f + swatch.color.green * 0.587f + swatch.color.blue * 0.114f
+                        val checkColor = if (luma > 0.72f) CatBrownText else Color.White
+                        Text(text = "✓", color = checkColor, fontWeight = FontWeight.ExtraBold)
                     } else if (!isUnlocked) {
                         Text(text = "🔒", fontSize = 14.sp)
                     }
@@ -2677,6 +4893,12 @@ private fun ColorSwatchRow(
     }
 }
 
+private class PoseBlendHolder(
+    var lastKey: Any? = null,
+    var lastPose: CatArticulationPose = CatArticulationPose(),
+    var fromPose: CatArticulationPose? = null
+)
+
 @Composable
 private fun RoundTopMenuButton(
     iconText: String,
@@ -2684,10 +4906,11 @@ private fun RoundTopMenuButton(
     backgroundColor: Color,
     borderColor: Color,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
 ) {
     Column(
-        modifier = modifier,
+        modifier = modifier.alpha(if (enabled) 1f else 0.45f),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Surface(
@@ -2695,6 +4918,7 @@ private fun RoundTopMenuButton(
                 .size(44.dp)
                 .clip(CircleShape)
                 .border(2.dp, borderColor, CircleShape)
+                .semantics { contentDescription = label }
                 .clickable(role = Role.Button, onClick = onClick),
             shape = CircleShape,
             color = backgroundColor,
@@ -2712,44 +4936,8 @@ private fun RoundTopMenuButton(
             text = label,
             fontSize = 10.sp,
             fontWeight = FontWeight.Bold,
-            color = CatBrownText
+            color = CatBrownText,
+            maxLines = 1
         )
-    }
-}
-
-@Composable
-private fun MiniStatBar(
-    label: String,
-    value: Float,
-    modifier: Modifier = Modifier
-) {
-    val clamped = value.coerceIn(0f, 1f)
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(
-            text = label,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = CatBrownText
-        )
-        Spacer(modifier = Modifier.height(3.dp))
-        // Single continuous rounded bar (replaces Material 3's split 2-segment LinearProgressIndicator)
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(7.dp)
-                .clip(RoundedCornerShape(4.dp))
-                .background(Color.White)
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(clamped)
-                    .fillMaxHeight()
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(CatOrange)
-            )
-        }
     }
 }
