@@ -1,0 +1,168 @@
+name: Seasonal Theme Remote Rotation
+
+on:
+  schedule:
+    - cron: "0 0 * * *"
+  workflow_dispatch:
+    inputs:
+      override_season:
+        description: "Manually override active season (or 'auto' for scheduled rotation)"
+        required: false
+        default: "auto"
+        type: choice
+        options:
+          - auto
+          - spring
+          - sakura_flower
+          - hot_summer
+          - romantic_autumn
+          - spooky_halloween
+          - snowy_winter
+          - christmas
+      mode:
+        description: "Rotation mode ('keep', 'schedule', or 'interval')"
+        required: false
+        default: "keep"
+        type: choice
+        options:
+          - keep
+          - schedule
+          - interval
+
+permissions:
+  contents: write
+
+jobs:
+  rotate-seasonal-theme:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate & update seasonal_theme_config.json
+        env:
+          INPUT_OVERRIDE: ${{ github.event.inputs.override_season || '' }}
+          INPUT_MODE: ${{ github.event.inputs.mode || '' }}
+        run: |
+          python3 - <<'PY'
+          import datetime
+          import json
+          import os
+          from pathlib import Path
+
+          ALLOWED_SEASONS = [
+              "spring",
+              "sakura_flower",
+              "hot_summer",
+              "romantic_autumn",
+              "spooky_halloween",
+              "snowy_winter",
+              "christmas",
+          ]
+
+          config_path = Path("remote/seasonal_theme_config.json")
+          data = json.loads(config_path.read_text(encoding="utf-8"))
+
+          order = data.get("rotationOrder", [])
+          if order != ALLOWED_SEASONS:
+              raise SystemExit(f"Invalid rotationOrder: {order}")
+
+          schedule = data.get("schedule", [])
+          # Validate exact 366-day leap-year coverage with 0 gaps and 0 overlaps
+          covered = {}
+          leap_start = datetime.date(2024, 1, 1)
+          for w in schedule:
+              season = w.get("season")
+              if season not in ALLOWED_SEASONS:
+                  raise SystemExit(f"Invalid schedule season: {season}")
+              sm, sd = int(w["startMonth"]), int(w["startDay"])
+              em, ed = int(w["endMonth"]), int(w["endDay"])
+              if (sm, sd) <= (em, ed):
+                  d = datetime.date(2024, sm, sd)
+                  end_d = datetime.date(2024, em, ed)
+                  dates = []
+                  while d <= end_d:
+                      dates.append(d)
+                      d += datetime.timedelta(days=1)
+              else:
+                  d = datetime.date(2024, sm, sd)
+                  end_dec = datetime.date(2024, 12, 31)
+                  dates = []
+                  while d <= end_dec:
+                      dates.append(d)
+                      d += datetime.timedelta(days=1)
+                  d = datetime.date(2024, 1, 1)
+                  end_d = datetime.date(2024, em, ed)
+                  while d <= end_d:
+                      dates.append(d)
+                      d += datetime.timedelta(days=1)
+              for d in dates:
+                  if d in covered:
+                      raise SystemExit(f"Overlapping schedule on {d}: {covered[d]} vs {season}")
+                  covered[d] = season
+
+          if len(covered) != 366:
+              raise SystemExit(f"Schedule must cover all 366 days cleanly, got {len(covered)}")
+
+          changed = False
+          input_override = os.environ.get("INPUT_OVERRIDE", "").strip()
+          input_mode = os.environ.get("INPUT_MODE", "").strip()
+
+          if input_override:
+              new_override = None if input_override == "auto" else input_override
+              if new_override is not None and new_override not in ALLOWED_SEASONS:
+                  raise SystemExit(f"Invalid override season: {new_override}")
+              if data.get("overrideSeason") != new_override:
+                  data["overrideSeason"] = new_override
+                  changed = True
+
+          if input_mode and input_mode != "keep":
+              if input_mode not in ("schedule", "interval"):
+                  raise SystemExit(f"Invalid mode: {input_mode}")
+              if data.get("mode") != input_mode:
+                  data["mode"] = input_mode
+                  changed = True
+              interval_cfg = data.setdefault("intervalRotation", {})
+              desired_enabled = input_mode == "interval"
+              if interval_cfg.get("enabled") != desired_enabled:
+                  interval_cfg["enabled"] = desired_enabled
+                  changed = True
+
+          now_utc = datetime.datetime.now(datetime.timezone.utc)
+          if data.get("overrideSeason"):
+              computed = data["overrideSeason"]
+          elif data.get("mode") == "interval" or data.get("intervalRotation", {}).get("enabled"):
+              interval_cfg = data["intervalRotation"]
+              anchor = datetime.datetime.fromisoformat(interval_cfg["anchorUtc"].replace("Z", "+00:00"))
+              days_per = max(1, int(interval_cfg.get("daysPerSeason", 7)))
+              elapsed_days = max(0, (now_utc - anchor).days)
+              idx = (elapsed_days // days_per) % len(order)
+              computed = order[idx]
+          else:
+              today_leap = datetime.date(2024, now_utc.month, now_utc.day)
+              computed = covered[today_leap]
+
+          if data.get("activeSeason") != computed:
+              data["activeSeason"] = computed
+              changed = True
+
+          if changed:
+              data["configVersion"] = int(data.get("configVersion", 0)) + 1
+              data["updatedAtUtc"] = now_utc.strftime("%Y-%m-%dT%H:%M:%SZ")
+              config_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+              print(f"Updated seasonal_theme_config.json -> activeSeason={computed}, configVersion={data['configVersion']}")
+          else:
+              print(f"No change needed (activeSeason={computed}, configVersion={data.get('configVersion')})")
+          PY
+
+      - name: Commit and push updated seasonal config
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git diff --quiet remote/seasonal_theme_config.json; then
+            git add remote/seasonal_theme_config.json
+            git commit -m "chore(theme): rotate remote seasonal theme config"
+            git push
+          else
+            echo "Seasonal theme config unchanged; nothing to commit."
+          fi

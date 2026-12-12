@@ -1,0 +1,81 @@
+{
+  "schemaVersion": 1,
+  "configVersion": 1,
+  "updatedAtUtc": "2026-12-12T20:45:00Z",
+  "activeSeason": "christmas",
+  "mode": "schedule",
+  "overrideSeason": null,
+  "minSwitchCooldownMinutes": 30,
+  "rotationOrder": [
+    "spring",
+    "sakura_flower",
+    "hot_summer",
+    "romantic_autumn",
+    "spooky_halloween",
+    "snowy_winter",
+    "christmas"
+  ],
+  "schedule": [
+    {
+      "season": "spring",
+      "startMonth": 2,
+      "startDay": 15,
+      "endMonth": 3,
+      "endDay": 24
+    },
+    {
+      "season": "sakura_flower",
+      "startMonth": 3,
+      "startDay": 25,
+      "endMonth": 5,
+      "endDay": 15
+    },
+    {
+      "season": "hot_summer",
+      "startMonth": 5,
+      "startDay": 16,
+      "endMonth": 9,
+      "endDay": 15
+    },
+    {
+      "season": "romantic_autumn",
+      "startMonth": 9,
+      "startDay": 16,
+      "endMonth": 10,
+      "endDay": 18
+    },
+    {
+      "season": "spooky_halloween",
+      "startMonth": 10,
+      "startDay": 19,
+      "endMonth": 11,
+      "endDay": 5
+    },
+    {
+      "season": "snowy_winter",
+      "startMonth": 11,
+      "startDay": 6,
+      "endMonth": 12,
+      "endDay": 10
+    },
+    {
+      "season": "christmas",
+      "startMonth": 12,
+      "startDay": 11,
+      "endMonth": 1,
+      "endDay": 5
+    },
+    {
+      "season": "snowy_winter",
+      "startMonth": 1,
+      "startDay": 6,
+      "endMonth": 2,
+      "endDay": 14
+    }
+  ],
+  "intervalRotation": {
+    "enabled": false,
+    "anchorUtc": "2026-01-01T00:00:00Z",
+    "daysPerSeason": 7
+  }
+}
