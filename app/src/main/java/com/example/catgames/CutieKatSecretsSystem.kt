@@ -2519,7 +2519,6 @@ object SecretEngine {
                             }
                         }
                     }
-                    else -> Unit
                 }
             }
 
