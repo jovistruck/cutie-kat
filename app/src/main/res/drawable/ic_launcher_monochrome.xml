@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="200"
+    android:viewportHeight="200">
+
+    <group
+        android:scaleX="0.72"
+        android:scaleY="0.72"
+        android:pivotX="100"
+        android:pivotY="100"
+        android:translateX="-3"
+        android:translateY="-3">
+
+        <!-- Tail -->
+        <path
+            android:strokeColor="#000000"
+            android:strokeWidth="16"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:pathData="M138,142 C168,146 186,114 176,88" />
+
+        <!-- Back legs and paws -->
+        <path
+            android:strokeColor="#000000"
+            android:strokeWidth="18"
+            android:strokeLineCap="round"
+            android:pathData="M72,148 L72,176 M128,148 L128,176" />
+        <path
+            android:fillColor="#000000"
+            android:pathData="M59,176 A13,9 0 1,0 85,176 A13,9 0 1,0 59,176 M115,176 A13,9 0 1,0 141,176 A13,9 0 1,0 115,176" />
+
+        <!-- Torso (starts below head face features so cutouts stay transparent) -->
+        <path
+            android:fillColor="#000000"
+            android:pathData="M66,124 L134,124 C150,140 146,164 126,164 C115,170 85,170 74,164 C54,164 50,140 66,124 Z" />
+
+        <!-- Front legs and paws -->
+        <path
+            android:strokeColor="#000000"
+            android:strokeWidth="18"
+            android:strokeLineCap="round"
+            android:pathData="M78,142 L78,178 M122,142 L122,178" />
+        <path
+            android:fillColor="#000000"
+            android:pathData="M65,178 A13,9 0 1,0 91,178 A13,9 0 1,0 65,178 M109,178 A13,9 0 1,0 135,178 A13,9 0 1,0 109,178" />
+
+        <!-- Ears -->
+        <path
+            android:fillColor="#000000"
+            android:pathData="M42,76 L34,22 L84,48 Z M158,76 L166,22 L116,48 Z" />
+
+        <!-- Cheek tufts -->
+        <path
+            android:fillColor="#000000"
+            android:pathData="M44,82 L29,90 L40,96 L31,104 L48,112 Z M156,82 L171,90 L160,96 L169,104 L152,112 Z" />
+
+        <!-- Head with even-odd cutouts for sparkling eyes and nose -->
+        <path
+            android:fillColor="#000000"
+            android:fillType="evenOdd"
+            android:pathData="M100,42 A62,47 0 1,0 100,136 A62,47 0 1,0 100,42 Z M73,71 A14,15 0 1,0 73,101 A14,15 0 1,0 73,71 Z M73,76.5 A9.5,9.5 0 1,0 73,95.5 A9.5,9.5 0 1,0 73,76.5 Z M68.5,75.7 A4.8,4.8 0 1,0 68.5,85.3 A4.8,4.8 0 1,0 68.5,75.7 Z M127,71 A14,15 0 1,0 127,101 A14,15 0 1,0 127,71 Z M127,76.5 A9.5,9.5 0 1,0 127,95.5 A9.5,9.5 0 1,0 127,76.5 Z M122.5,75.7 A4.8,4.8 0 1,0 122.5,85.3 A4.8,4.8 0 1,0 122.5,75.7 Z M93,99 L107,99 L100,107 Z" />
+
+        <!-- Whiskers -->
+        <path
+            android:strokeColor="#000000"
+            android:strokeWidth="2.8"
+            android:strokeLineCap="round"
+            android:pathData="M26,95 L54,99 M24,108 L54,106 M174,95 L146,99 M176,108 L146,106" />
+    </group>
+</vector>

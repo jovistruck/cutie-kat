@@ -9,3 +9,8 @@
 .cxx
 local.properties
 app/build
+keystore.properties
+keystores/
+*.jks
+*.keystore
+*.p12

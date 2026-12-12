@@ -16,7 +16,7 @@ data class CatDoublerState(
     fun onCatTapped(): CatDoublerState {
         return CatDoublerState(
             tapCount = tapCount + 1,
-            catCount = catCount.multiply(BigInteger.TWO),
+            catCount = catCount.multiply(TWO),
             catSizeDp = catSizeDp / 2f
         )
     }
@@ -29,7 +29,7 @@ data class CatDoublerState(
         val newTapCount = tapCount - 1
         return CatDoublerState(
             tapCount = newTapCount,
-            catCount = catCount.divide(BigInteger.TWO).max(BigInteger.ONE),
+            catCount = catCount.divide(TWO).max(BigInteger.ONE),
             catSizeDp = (catSizeDp * 2f).coerceAtMost(INITIAL_CAT_SIZE_DP)
         )
     }
@@ -53,6 +53,7 @@ data class CatDoublerState(
         const val MIN_RENDER_CAT_SIZE_DP = 4f
         const val MAX_RENDERED_CATS = 4096
 
+        private val TWO = BigInteger.valueOf(2L)
         private val THOUSAND = BigInteger.valueOf(1_000L)
         private val SUFFIXES = listOf("", "k", "m", "b", "t", "qa", "qi", "sx", "sp", "oc", "no", "dc")
 
