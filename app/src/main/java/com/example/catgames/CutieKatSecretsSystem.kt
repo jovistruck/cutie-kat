@@ -296,7 +296,7 @@ object SecretIds {
     const val CP_MOONLIT_CHANDELIER = "cp_moonlit_chandelier"
     const val CP_SAKURA_COURT_WALTZ = "cp_sakura_court_waltz"
 
-    // ===== OUTDOOR CATIO (19) =====
+    // ===== OUTDOOR CATIO (20) =====
     const val OC_SKYWAY_STROLLER = "oc_skyway_stroller"
     const val OC_WINTER_BARK_SCRATCHER = "oc_winter_bark_scratcher"
     const val OC_BREEZE_WHISKERS = "oc_breeze_whiskers"
@@ -316,6 +316,7 @@ object SecretIds {
     const val OC_VISITOR_FROM_STARS = "oc_visitor_from_stars"
     const val OC_CEDAR_NAP_BREEZE = "oc_cedar_nap_breeze"
     const val OC_STARDUST_LOOKOUT = "oc_stardust_lookout"
+    const val OC_LANTERN_PICNIC = "oc_lantern_picnic"
 
     // ===== GLOBAL / CROSS-ROOM / PERSONALITY (15) =====
     const val GL_HELLO_MEOW = "gl_hello_meow"
@@ -1613,6 +1614,17 @@ object SecretCatalog {
             rewardAffection = 26,
             rewardCoins = 18
         ),
+        SecretDefinition(
+            id = SecretIds.OC_LANTERN_PICNIC,
+            title = "Lantern Rooftop Picnic",
+            emoji = "🍱",
+            description = "Shared a cozy supper of warm milk or fresh fish beside the glowing Outdoor Catio solar lantern during Yanaka's Golden Hour!",
+            rarity = SecretRarity.UNCOMMON,
+            categories = setOf(SecretCategory.FEEDING, SecretCategory.ROOM, SecretCategory.SEASONAL),
+            area = SecretArea.OUTDOOR_CATIO,
+            rewardAffection = 20,
+            rewardCoins = 14
+        ),
 
         // =========================================================================
         // GLOBAL / CROSS-ROOM / PERSONALITY SECRETS (15)
@@ -2872,6 +2884,12 @@ object SecretEngine {
                             ctx.weather == WorldWeather.SUNNY_BREEZE
                         ) {
                             tryUnlock(SecretIds.OC_CEDAR_NAP_BREEZE)
+                        }
+                        if ((action == PetAction.FEED_FISH || action == PetAction.FEED_MILK) &&
+                            ctx.weather == WorldWeather.GOLDEN_HOUR &&
+                            ctx.isLampOn
+                        ) {
+                            tryUnlock(SecretIds.OC_LANTERN_PICNIC)
                         }
                     }
                 }
