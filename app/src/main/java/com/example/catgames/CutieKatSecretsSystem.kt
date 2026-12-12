@@ -197,7 +197,7 @@ data class SecretProgressSummary(
  * Canonical IDs for all 117 secrets in Cutie Kat.
  */
 object SecretIds {
-    // ===== LIVING ROOM (24) =====
+    // ===== LIVING ROOM (25) =====
     const val LR_COUCH_POTATO = "lr_couch_potato"
     const val LR_CHANNEL_HOPPER = "lr_channel_hopper"
     const val LR_CUSHION_POUNCER = "lr_cushion_pouncer"
@@ -222,6 +222,7 @@ object SecretIds {
     const val LR_KING_OF_LIVING_ROOM = "lr_king_of_living_room"
     const val LR_HIDDEN_COMPARTMENT = "lr_hidden_compartment"
     const val LR_GHOST_OF_SOFA = "lr_ghost_of_sofa"
+    const val LR_RAINY_LAMP_CUDDLE = "lr_rainy_lamp_cuddle"
 
     // ===== BEDROOM (22) =====
     const val BR_UNDER_THE_BED = "br_under_the_bed"
@@ -343,7 +344,7 @@ object SecretCatalog {
 
     val builtInSecrets: List<SecretDefinition> = listOf(
         // =========================================================================
-        // LIVING ROOM SECRETS (24): 5 Common, 8 Uncommon, 5 Rare, 3 Epic, 2 Legendary, 1 Mythical
+        // LIVING ROOM SECRETS (25): 5 Common, 8 Uncommon, 6 Rare, 3 Epic, 2 Legendary, 1 Mythical
         // =========================================================================
         SecretDefinition(
             id = SecretIds.LR_COUCH_POTATO,
@@ -615,6 +616,17 @@ object SecretCatalog {
             rewardCoins = 60,
             bonusRewardLabel = "👻 Living Room Spirit Crest",
             prerequisiteSecretIds = setOf(SecretIds.LR_BEHIND_SOFA, SecretIds.LR_SNEAKY_SIDEBOARD)
+        ),
+        SecretDefinition(
+            id = SecretIds.LR_RAINY_LAMP_CUDDLE,
+            title = "Rainy Lamp Cuddle",
+            emoji = "🏮",
+            description = "Snuggled beside the warm glowing paper floor lamp in the Living Room for a gentle 3-pet purr while soft rain pattered outside.",
+            rarity = SecretRarity.RARE,
+            categories = setOf(SecretCategory.PETTING, SecretCategory.ROOM, SecretCategory.SEASONAL),
+            area = SecretArea.LIVING_ROOM,
+            rewardAffection = 24,
+            rewardCoins = 16
         ),
 
         // =========================================================================
@@ -2407,6 +2419,11 @@ object SecretEngine {
             is SecretEvent.HideAndSeekFound -> {
                 tryUnlock(SecretIds.GL_HIDE_SEEK_PRO)
                 when (ctx.room) {
+                    HouseRoom.LIVING_ROOM -> {
+                        if (ctx.isLampOn && ctx.weather == WorldWeather.GENTLE_RAIN && ctx.petStreak >= 3) {
+                            tryUnlock(SecretIds.LR_RAINY_LAMP_CUDDLE)
+                        }
+                    }
                     HouseRoom.SUNNY_BEDROOM -> {
                         if (event.spotIndex == 1 && ctx.equippedAccessory != CatAccessory.NONE) {
                             tryUnlock(SecretIds.BR_CLOSET_CONQUEROR)
@@ -2449,6 +2466,11 @@ object SecretEngine {
                 }
 
                 when (ctx.room) {
+                    HouseRoom.LIVING_ROOM -> {
+                        if (ctx.isLampOn && ctx.weather == WorldWeather.GENTLE_RAIN && ctx.petStreak >= 3) {
+                            tryUnlock(SecretIds.LR_RAINY_LAMP_CUDDLE)
+                        }
+                    }
                     HouseRoom.SUNNY_BEDROOM -> {
                         if (ctx.isNightSky) tryUnlock(SecretIds.BR_MOONLIGHT_CAT)
                         if (event.isSleeping) tryUnlock(SecretIds.BR_DREAM_CHASER)
