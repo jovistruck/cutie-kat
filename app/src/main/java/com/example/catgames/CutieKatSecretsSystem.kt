@@ -271,6 +271,7 @@ object SecretIds {
     const val GS_SPIRIT_OF_GARDEN = "gs_spirit_of_garden"
     const val GS_GOLDEN_BUTTERFLY = "gs_golden_butterfly"
     const val GS_RAINBOW_BLOOM = "gs_rainbow_bloom"
+    const val GS_MOONBEAM_CONSERVATORY = "gs_moonbeam_conservatory"
 
     // ===== CAT PALACE (18) =====
     const val CP_THRONE_TESTER = "cp_throne_tester"
@@ -1137,6 +1138,17 @@ object SecretCatalog {
             rewardCoins = 65,
             bonusRewardLabel = "🌈 Prismatic Petal Aura",
             prerequisiteSecretIds = setOf(SecretIds.GS_WATER_DROP_HUNTER, SecretIds.GS_BUTTERFLY_WHISPERER)
+        ),
+        SecretDefinition(
+            id = SecretIds.GS_MOONBEAM_CONSERVATORY,
+            title = "Moonbeam Conservatory",
+            emoji = "🌙",
+            description = "Curled up in the dark Garden Sunroom under a luminous Full Moon for a peaceful 3-pet moonbeam purr!",
+            rarity = SecretRarity.RARE,
+            categories = setOf(SecretCategory.PETTING, SecretCategory.ROOM, SecretCategory.EVENT),
+            area = SecretArea.GARDEN_SUNROOM,
+            rewardAffection = 26,
+            rewardCoins = 18
         ),
 
         // =========================================================================
@@ -2453,6 +2465,9 @@ object SecretEngine {
                         }
                         if (ctx.weather == WorldWeather.GENTLE_RAIN) {
                             tryUnlock(SecretIds.GS_WATER_DROP_HUNTER)
+                        }
+                        if (!ctx.isLampOn && ctx.weather == WorldWeather.FULL_MOON && ctx.petStreak >= 3) {
+                            tryUnlock(SecretIds.GS_MOONBEAM_CONSERVATORY)
                         }
                     }
                     HouseRoom.ROYAL_CASTLE -> {
