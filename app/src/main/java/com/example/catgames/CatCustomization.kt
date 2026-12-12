@@ -217,13 +217,13 @@ object CatCustomizationCatalog {
         CatProfile(
             id = "lucy",
             name = "Lucy",
-            subtitle = "Pure White Fur • Off-White Face, Blue Right & Green Left Eye",
+            subtitle = "Pure White Fur • Soft White Face, Blue Right & Green Left Eye",
             defaultPrimary = Color.White,
             defaultSecondary = Color.White,
             patternColor = Color.White,
             eyeColor = Color(0xFF2E9E48),
             rightEyeColor = Color(0xFF1E88E5),
-            headColor = Color(0xFFEBE4D6),
+            headColor = Color.White,
             costCoins = 0
         )
     )

@@ -6,6 +6,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -13,6 +14,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.lerp
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -106,7 +108,10 @@ data class CatArticulationPose(
     val mouthOpen: Float = 0f,          // 0f..1f opens mouth (meow, bite wool ball, eat, yawn)
     val isYawning: Boolean = false,     // Cute soft sleepy kitty yawn
     val showClaws: Boolean = false,
-    val lookingAtScreen: Boolean = false
+    val lookingAtScreen: Boolean = false,
+    val squashX: Float = 1f,            // Responsive anticipation/follow-through squash-and-stretch width (around paws)
+    val squashY: Float = 1f,            // Responsive anticipation/follow-through squash-and-stretch height (around paws)
+    val pawWiggle: Float = 0f           // Expressive secondary toe/paw wiggle during play & biscuits
 )
 
 /**
@@ -167,7 +172,10 @@ fun lerpCatPose(
         mouthOpen = lf(from.mouthOpen, to.mouthOpen),
         isYawning = if (t < 0.5f) from.isYawning else to.isYawning,
         showClaws = if (t < 0.5f) from.showClaws else to.showClaws,
-        lookingAtScreen = if (t < 0.5f) from.lookingAtScreen else to.lookingAtScreen
+        lookingAtScreen = if (t < 0.5f) from.lookingAtScreen else to.lookingAtScreen,
+        squashX = lf(from.squashX, to.squashX),
+        squashY = lf(from.squashY, to.squashY),
+        pawWiggle = lf(from.pawWiggle, to.pawWiggle)
     )
 }
 
@@ -404,8 +412,8 @@ fun computeRoomHidingSpotsDp(
     return when (room) {
         HouseRoom.LIVING_ROOM -> {
             // Spot 0: Plush Designer Sofa
-            val sofaW = maxOf(safeW * 0.37f, 138f).coerceAtMost(safeW * 0.44f)
-            val sofaH = maxOf(safeH * 0.28f, 104f)
+            val sofaW = (safeW * 0.35f).coerceIn(132f, 178f).coerceAtMost(safeW * 0.42f)
+            val sofaH = (safeH * 0.24f).coerceIn(98f, 126f)
             val sofaLeft = (safeW * 0.46f).coerceAtMost(safeW - sofaW - 36f)
             val sofaBottom = floorTopDp + 8f
             val sofaTop = sofaBottom - sofaH
@@ -426,9 +434,9 @@ fun computeRoomHidingSpotsDp(
             )
 
             // Spot 1: Walnut Bookshelf & Shoji Cupboard (center-left)
-            val cupW = maxOf(safeW * 0.19f, 96f).coerceAtMost(128f)
-            val cupH = maxOf(safeH * 0.28f, 102f)
-            val cupLeft = (safeW * 0.28f).coerceAtMost(sofaLeft - cupW - 6f).coerceAtLeast(safeW * 0.22f)
+            val cupW = (safeW * 0.18f).coerceIn(88f, 118f)
+            val cupH = (safeH * 0.24f).coerceIn(96f, 122f)
+            val cupLeft = (safeW * 0.27f).coerceAtMost(sofaLeft - cupW - 8f).coerceAtLeast(safeW * 0.22f)
             val cupBottom = floorTopDp + 8f
             val cupTop = cupBottom - cupH
             val cupboard = RoomHidingSpotDp(
@@ -451,9 +459,9 @@ fun computeRoomHidingSpotsDp(
 
         HouseRoom.SUNNY_BEDROOM -> {
             // Spot 0: Cozy Bed & Soft Chambray-Blue Linen Patchwork Quilt
-            val bedW = maxOf(safeW * 0.39f, 144f).coerceAtMost(safeW * 0.44f)
-            val bedH = maxOf(safeH * 0.29f, 106f)
-            val bedLeft = (safeW * 0.56f).coerceAtMost(safeW - bedW - 8f)
+            val bedW = (safeW * 0.37f).coerceIn(136f, 184f).coerceAtMost(safeW * 0.43f)
+            val bedH = (safeH * 0.24f).coerceIn(98f, 126f)
+            val bedLeft = (safeW * 0.56f).coerceAtMost(safeW - bedW - 10f)
             val bedBottom = floorTopDp + 8f
             val bedTop = bedBottom - bedH
             val quilt = RoomHidingSpotDp(
@@ -473,9 +481,9 @@ fun computeRoomHidingSpotsDp(
             )
 
             // Spot 1: Hinoki Bedside Wardrobe / Nightstand Cabinet
-            val wardW = maxOf(safeW * 0.16f, 88f).coerceAtMost(112f)
-            val wardH = maxOf(safeH * 0.28f, 100f)
-            val wardLeft = (bedLeft - wardW - 8f).coerceAtLeast(safeW * 0.28f)
+            val wardW = (safeW * 0.16f).coerceIn(82f, 106f)
+            val wardH = (safeH * 0.23f).coerceIn(94f, 118f)
+            val wardLeft = (bedLeft - wardW - 10f).coerceAtLeast(safeW * 0.27f)
             val wardBottom = floorTopDp + 8f
             val wardTop = wardBottom - wardH
             val wardrobe = RoomHidingSpotDp(
@@ -497,11 +505,11 @@ fun computeRoomHidingSpotsDp(
         }
 
         HouseRoom.GARDEN_SUNROOM -> {
-            // Spot 0: Lush Potted Monstera Plant
-            val potW = maxOf(safeW * 0.28f, 118f).coerceAtMost(156f)
-            val potH = maxOf(safeH * 0.31f, 108f)
-            val potLeft = (safeW * 0.82f - potW * 0.5f).coerceIn(safeW * 0.60f, safeW - potW - 6f)
-            val potBottom = floorTopDp + 10f
+            // Spot 0: Balanced Potted Monstera Plant (compact & airy so conservatory never looks cramped)
+            val potW = (safeW * 0.22f).coerceIn(88f, 118f)
+            val potH = (safeH * 0.23f).coerceIn(94f, 118f)
+            val potLeft = (safeW * 0.84f - potW * 0.5f).coerceIn(safeW * 0.65f, safeW - potW - 10f)
+            val potBottom = floorTopDp + 8f
             val potTop = potBottom - potH
             val monstera = RoomHidingSpotDp(
                 spotId = "sunroom_monstera",
@@ -512,17 +520,17 @@ fun computeRoomHidingSpotsDp(
                 objectHeightDp = potH,
                 objectBottomDp = potBottom,
                 hideCenterXDp = (potLeft + potW * 0.50f).coerceIn(62f, safeW - 60f),
-                entryXDp = (potLeft - 18f).coerceAtLeast(62f),
-                concealedCatCenterYDp = potBottom - 56f,
+                entryXDp = (potLeft - 16f).coerceAtLeast(62f),
+                concealedCatCenterYDp = potBottom - 54f,
                 peekCatCenterYDp = potTop + 24f,
                 burstApexYDp = (potTop - 14f).coerceAtLeast(62f),
                 enterFromRight = false
             )
 
             // Spot 1: Wicker Conservatory Bench (botanical linen cushion skirt)
-            val benchW = maxOf(safeW * 0.30f, 118f).coerceAtMost(potLeft - safeW * 0.32f).coerceAtLeast(108f)
-            val benchH = maxOf(safeH * 0.28f, 102f)
-            val benchLeft = (safeW * 0.38f).coerceAtMost(potLeft - benchW - 6f).coerceAtLeast(safeW * 0.28f)
+            val benchW = (safeW * 0.27f).coerceIn(104f, 134f).coerceAtMost((potLeft - safeW * 0.28f).coerceAtLeast(102f))
+            val benchH = (safeH * 0.22f).coerceIn(94f, 116f)
+            val benchLeft = (safeW * 0.37f).coerceAtMost(potLeft - benchW - 10f).coerceAtLeast(safeW * 0.27f)
             val benchBottom = floorTopDp + 8f
             val benchTop = benchBottom - benchH
             val bench = RoomHidingSpotDp(
@@ -535,7 +543,7 @@ fun computeRoomHidingSpotsDp(
                 objectBottomDp = benchBottom,
                 hideCenterXDp = (benchLeft + benchW * 0.50f).coerceIn(62f, safeW - 60f),
                 entryXDp = (benchLeft - 14f).coerceAtLeast(62f),
-                concealedCatCenterYDp = benchBottom - 55f,
+                concealedCatCenterYDp = benchBottom - 54f,
                 peekCatCenterYDp = benchTop + 22f,
                 burstApexYDp = (benchTop - 14f).coerceAtLeast(62f),
                 enterFromRight = false
@@ -545,8 +553,8 @@ fun computeRoomHidingSpotsDp(
 
         HouseRoom.ROYAL_CASTLE -> {
             // Spot 0: Royal Velvet Throne
-            val throneW = maxOf(safeW * 0.35f, 138f).coerceAtMost(safeW * 0.42f)
-            val throneH = maxOf(safeH * 0.30f, 108f)
+            val throneW = (safeW * 0.32f).coerceIn(128f, 172f).coerceAtMost(safeW * 0.40f)
+            val throneH = (safeH * 0.25f).coerceIn(100f, 128f)
             val throneLeft = (safeW * 0.41f).coerceAtMost(safeW - throneW - 40f)
             val throneBottom = floorTopDp + 8f
             val throneTop = throneBottom - throneH
@@ -567,8 +575,8 @@ fun computeRoomHidingSpotsDp(
             )
 
             // Spot 1: Left Marble Pillar & Velvet Drape
-            val drapeW = maxOf(safeW * 0.14f, 88f).coerceAtMost(106f)
-            val drapeH = maxOf(safeH * 0.31f, 106f)
+            val drapeW = (safeW * 0.13f).coerceIn(78f, 102f)
+            val drapeH = (safeH * 0.26f).coerceIn(100f, 128f)
             val leftDrapeLeft = (safeW * 0.33f - drapeW * 0.5f).coerceAtLeast(safeW * 0.22f)
             val drapeBottom = floorTopDp + 8f
             val drapeTop = drapeBottom - drapeH
@@ -611,7 +619,7 @@ fun computeRoomHidingSpotsDp(
         HouseRoom.OUTDOOR_CATIO -> {
             // Spot 0: Cedar Outdoor Cat Shelter with Roof Cat-Grass Planter
             val catio = computeCatioLayoutDp(safeW, safeH)
-            val shelterW = (safeW * 0.36f).coerceIn(134f, 184f)
+            val shelterW = (safeW * 0.33f).coerceIn(124f, 168f)
             val shelterBottom = floorTopDp + 46f
             val maxAvailH = (shelterBottom - catio.tubeBottomYDp - 8f).coerceAtLeast(94f)
             val shelterH = minOf(108f, maxAvailH)
@@ -634,7 +642,7 @@ fun computeRoomHidingSpotsDp(
             )
 
             // Spot 1: Right Garden Cedar Planter Box (nestled beside the right winter tree base)
-            val planterW = (safeW * 0.24f).coerceIn(98f, 134f)
+            val planterW = (safeW * 0.21f).coerceIn(90f, 122f)
             val planterH = minOf(96f, maxAvailH)
             val planterLeft = (safeW * 0.82f - planterW * 0.5f).coerceIn(shelterLeft + shelterW + 6f, safeW - planterW - 6f)
             val planterBottom = floorTopDp + 46f
@@ -657,6 +665,118 @@ fun computeRoomHidingSpotsDp(
             listOf(shelter, planter)
         }
     }
+}
+
+/**
+ * Exact physical touch hitbox (in Dp) matching each room's drawn Lamp / Chandelier / Solar Lantern,
+ * ensuring the Bedroom Washi bedside lamp and every other room light remain reliably toggleable
+ * across all phone/tablet sizes and orientations.
+ */
+data class LampHitBoxDp(
+    val leftDp: Float,
+    val topDp: Float,
+    val rightDp: Float,
+    val bottomDp: Float
+) {
+    fun contains(dpX: Float, dpY: Float): Boolean =
+        dpX in leftDp..rightDp && dpY in topDp..bottomDp
+}
+
+fun computeRoomLampHitBoxDp(
+    room: HouseRoom,
+    stageWidthDp: Float,
+    stageHeightDp: Float
+): LampHitBoxDp {
+    val safeW = stageWidthDp.coerceAtLeast(240f)
+    val safeH = stageHeightDp.coerceAtLeast(320f)
+    val floorTopDp = safeH * 0.70f
+    return when (room) {
+        HouseRoom.LIVING_ROOM -> {
+            val lampX = safeW * 0.88f
+            val lampTop = floorTopDp - safeH * 0.34f
+            LampHitBoxDp(
+                leftDp = (lampX - 30f).coerceAtLeast(0f),
+                topDp = (lampTop - 18f).coerceAtLeast(0f),
+                rightDp = (lampX + 30f).coerceAtMost(safeW),
+                bottomDp = (floorTopDp + 8f).coerceAtMost(safeH)
+            )
+        }
+        HouseRoom.SUNNY_BEDROOM -> {
+            val spots = computeRoomHidingSpotsDp(HouseRoom.SUNNY_BEDROOM, safeW, safeH)
+            val wardrobe = spots.firstOrNull { it.spotId == "bedroom_wardrobe" } ?: spots.first()
+            val lampCX = wardrobe.objectLeftDp + wardrobe.objectWidthDp * 0.5f
+            val lampTop = wardrobe.objectTopDp - 26f
+            LampHitBoxDp(
+                leftDp = (lampCX - 28f).coerceAtLeast(0f),
+                topDp = (lampTop - 14f).coerceAtLeast(0f),
+                rightDp = (lampCX + 28f).coerceAtMost(safeW),
+                bottomDp = (wardrobe.objectTopDp + 16f).coerceAtMost(safeH)
+            )
+        }
+        HouseRoom.GARDEN_SUNROOM -> {
+            val lampX = safeW * 0.35f
+            val lampTop = floorTopDp - safeH * 0.33f
+            LampHitBoxDp(
+                leftDp = (lampX - 28f).coerceAtLeast(0f),
+                topDp = (lampTop - 18f).coerceAtLeast(0f),
+                rightDp = (lampX + 28f).coerceAtMost(safeW),
+                bottomDp = (floorTopDp + 4f).coerceAtMost(safeH)
+            )
+        }
+        HouseRoom.ROYAL_CASTLE -> {
+            val chanX = safeW * 0.52f
+            LampHitBoxDp(
+                leftDp = (chanX - 46f).coerceAtLeast(0f),
+                topDp = 0f,
+                rightDp = (chanX + 46f).coerceAtMost(safeW),
+                bottomDp = (safeH * 0.22f).coerceAtLeast(52f)
+            )
+        }
+        HouseRoom.OUTDOOR_CATIO -> {
+            val catio = computeCatioLayoutDp(safeW, safeH)
+            val lanternX = safeW * 0.50f
+            val bottom = minOf(catio.tubeTopYDp, safeH * 0.19f).coerceAtLeast(44f)
+            LampHitBoxDp(
+                leftDp = (lanternX - 30f).coerceAtLeast(0f),
+                topDp = 0f,
+                rightDp = (lanternX + 30f).coerceAtMost(safeW),
+                bottomDp = bottom
+            )
+        }
+    }
+}
+
+/**
+ * Floor-anchored contact shadow geometry in virtual 200x200 space.
+ * Rotation is strictly 0f so belly rolls never spin the floor shadow.
+ */
+data class CatShadowGeometry(
+    val left: Float,
+    val top: Float,
+    val width: Float,
+    val height: Float,
+    val alpha: Float,
+    val rotationDeg: Float = 0f
+)
+
+fun computeCatShadowGeometry(pose: CatArticulationPose): CatShadowGeometry {
+    val liftHeightDp = (-pose.offsetYDp).coerceIn(0f, 120f)
+    val liftFactor = (1f - liftHeightDp / 190f).coerceIn(0.48f, 1f)
+    val stretchW = (pose.bodyStretch * 22f).coerceIn(-8f, 16f)
+    val squashW = (pose.squashX - 1f) * 26f
+    val width = ((92f + stretchW + squashW) * liftFactor).coerceIn(50f, 128f)
+    val height = (14f * liftFactor).coerceIn(7f, 16f)
+    val left = 100f - width * 0.5f
+    val top = 171f - height * 0.1f
+    val alpha = (0.14f * liftFactor).coerceIn(0.05f, 0.16f)
+    return CatShadowGeometry(
+        left = left,
+        top = top,
+        width = width,
+        height = height,
+        alpha = alpha,
+        rotationDeg = 0f
+    )
 }
 
 fun computeRoomHidingSpotDp(
@@ -763,6 +883,19 @@ private fun smoothStep01(x: Float): Float {
     return t * t * (3f - 2f * t)
 }
 
+private fun easeCatCubic(t: Float): Float {
+    val c = t.coerceIn(0f, 1f)
+    return if (c < 0.5f) 4f * c * c * c else 1f - (-2f * c + 2f).let { it * it * it } / 2f
+}
+
+private fun easeCatOutBack(t: Float): Float {
+    val c = t.coerceIn(0f, 1f)
+    val c1 = 1.70158f
+    val c3 = c1 + 1f
+    val x = c - 1f
+    return 1f + c3 * x * x * x + c1 * x * x
+}
+
 /**
  * Computes realistic, fluid cat anatomy movements for every [PetAction] and idle breathing/blinking.
  */
@@ -815,7 +948,7 @@ fun computeRealisticCatPose(
         val sitRot = if (preferredSitStyle == CatSitStyle.SIDE_LEAN) 5f else 0f
 
         // 8 Adorable Living Idle Micro-Behaviours rotating seamlessly across 36s!
-        return when {
+        val baseIdlePose = when {
             // 1. Tender "I love you" Slow Blink (1.2..3.6s)
             cycleSec in 1.2f..3.6f -> {
                 val t = ((cycleSec - 1.2f) / 2.4f).coerceIn(0f, 1f)
@@ -989,6 +1122,11 @@ fun computeRealisticCatPose(
                 blushIntensity = 0.50f
             )
         }
+        return baseIdlePose.copy(
+            squashX = 1f + breath * 0.025f,
+            squashY = 1f - breath * 0.022f,
+            pawWiggle = sin(idleTimeSec * 3.1f) * 0.12f
+        )
     }
 
     val p = progress
@@ -999,138 +1137,224 @@ fun computeRealisticCatPose(
 
     val rawPose = when (action) {
         PetAction.ROLL -> {
-            // Flexible spine curls as the cat rolls 360 degrees across the rug
-            CatArticulationPose(
-                offsetXDp = w2 * 38f,
-                offsetYDp = baseFloorY + abs(sin(p * PI.toFloat() * 2f)) * 10f,
-                bodyRotationDeg = p * 360f,
-                spineArch = -0.45f * sin(p * PI.toFloat()),
-                bodyStretch = -0.12f,
-                headTiltDeg = w4 * 18f,
-                frontLeftLegDeg = w4 * 35f,
-                frontRightLegDeg = -w4 * 35f,
-                backLeftLegDeg = -w4 * 30f,
-                backRightLegDeg = w4 * 30f,
-                frontLeftPawLift = 0.5f,
-                frontRightPawLift = 0.5f,
-                tailPhase = p * 14f,
-                tailExcitement = 1.6f,
-                eyeState = CatEyeState.HAPPY_CLOSED
-            )
+            // Charming 3-beat roll: anticipation crouch -> smooth eased 360° barrel roll -> bouncy settle
+            when {
+                p < 0.14f -> {
+                    val prep = easeCatCubic(p / 0.14f)
+                    CatArticulationPose(
+                        offsetXDp = -6f * prep,
+                        offsetYDp = baseFloorY + 6f * prep,
+                        bodyRotationDeg = -14f * prep,
+                        spineArch = -0.35f * prep,
+                        bodyStretch = -0.14f * prep,
+                        headTiltDeg = -14f * prep,
+                        leftEarTiltDeg = -6f * prep,
+                        rightEarTiltDeg = 4f * prep,
+                        frontLeftPawLift = 0.35f * prep,
+                        frontRightPawLift = 0.25f * prep,
+                        tailPhase = p * 12f,
+                        tailExcitement = 1.3f,
+                        eyeState = CatEyeState.WIDE_PLAYFUL,
+                        squashX = 1f + 0.12f * prep,
+                        squashY = 1f - 0.10f * prep,
+                        pawWiggle = sin(p * 42f) * 0.4f
+                    )
+                }
+                p < 0.84f -> {
+                    val rollT = ((p - 0.14f) / 0.70f).coerceIn(0f, 1f)
+                    val easedRoll = easeCatCubic(rollT)
+                    val rollWave = sin(rollT * PI.toFloat())
+                    CatArticulationPose(
+                        offsetXDp = sin(rollT * PI.toFloat() * 2f) * 38f,
+                        offsetYDp = baseFloorY + 6f * (1f - rollWave) + abs(sin(rollT * PI.toFloat() * 2f)) * 6f,
+                        bodyRotationDeg = easedRoll * 360f,
+                        spineArch = -0.48f * rollWave,
+                        bodyStretch = -0.14f,
+                        headTiltDeg = sin(rollT * PI.toFloat() * 4f) * 18f,
+                        leftEarTiltDeg = sin(rollT * PI.toFloat() * 4f) * 8f,
+                        rightEarTiltDeg = -sin(rollT * PI.toFloat() * 4f) * 8f,
+                        frontLeftLegDeg = sin(rollT * PI.toFloat() * 4f) * 38f,
+                        frontRightLegDeg = -sin(rollT * PI.toFloat() * 4f) * 38f,
+                        backLeftLegDeg = -sin(rollT * PI.toFloat() * 4f) * 32f,
+                        backRightLegDeg = sin(rollT * PI.toFloat() * 4f) * 32f,
+                        frontLeftPawLift = 0.58f,
+                        frontRightPawLift = 0.58f,
+                        tailPhase = p * 16f,
+                        tailExcitement = 1.7f,
+                        eyeState = CatEyeState.HAPPY_CLOSED,
+                        squashX = 1f + 0.06f * (1f - rollWave),
+                        squashY = 1f - 0.05f * (1f - rollWave),
+                        pawWiggle = sin(p * 36f) * 0.7f
+                    )
+                }
+                else -> {
+                    val settleT = ((p - 0.84f) / 0.16f).coerceIn(0f, 1f)
+                    val bounce = sin(settleT * PI.toFloat())
+                    val wobble = (1f - settleT) * sin(settleT * PI.toFloat() * 3f)
+                    CatArticulationPose(
+                        offsetXDp = wobble * 6f,
+                        offsetYDp = baseFloorY + 5f * bounce,
+                        bodyRotationDeg = 360f + wobble * 10f,
+                        spineArch = 0.18f * bounce,
+                        headTiltDeg = wobble * 12f,
+                        earTwitchDeg = bounce * 8f,
+                        frontLeftPawLift = 0.30f * (1f - settleT),
+                        frontRightPawLift = 0.25f * (1f - settleT),
+                        tailPhase = p * 16f,
+                        tailExcitement = 1.4f,
+                        tailTipCurl = 0.7f * (1f - settleT * 0.5f),
+                        eyeState = CatEyeState.HAPPY_CLOSED,
+                        squashX = 1f + 0.11f * bounce,
+                        squashY = 1f - 0.09f * bounce
+                    )
+                }
+            }
         }
 
         PetAction.PURR -> {
-            // Arched back, rhythmic purr vibration, happy closed eyes, slow swishing tail
-            val vib = sin(p * PI.toFloat() * 32f) * 2.2f
+            // Arched back, cozy purr ripple, affectionate head tilt & contented ear twitch
+            val vib = sin(p * PI.toFloat() * 32f) * 2.0f
+            val swell = sin(p * PI.toFloat() * 3f)
             CatArticulationPose(
                 offsetXDp = vib,
-                offsetYDp = baseFloorY,
-                spineArch = 0.55f + 0.2f * sin(p * PI.toFloat() * 2f),
-                headTiltDeg = w4 * 8f,
+                offsetYDp = baseFloorY + 2f,
+                spineArch = 0.55f + 0.22f * sin(p * PI.toFloat() * 2f),
+                headTiltDeg = w4 * 10f,
                 headDipY = 6f,
                 earTwitchDeg = w8 * 6f,
+                leftEarTiltDeg = swell * 4f,
+                rightEarTiltDeg = -swell * 4f,
                 tailPhase = p * 8f,
-                tailExcitement = 1.1f,
-                eyeState = CatEyeState.HAPPY_CLOSED
+                tailExcitement = 1.15f,
+                tailTipCurl = 0.55f,
+                eyeState = CatEyeState.HAPPY_CLOSED,
+                blushIntensity = 0.74f,
+                squashX = 1f + 0.04f * swell,
+                squashY = 1f - 0.03f * swell
             )
         }
 
         PetAction.MEOW -> {
-            // Perks up, stretches neck, opens mouth wide in two expressive meows
+            // Perks up with gentle anticipation dip, stretches neck, tilts ear & opens mouth in two sweet meows
             val meowPulse = abs(sin(p * PI.toFloat() * 2f))
             CatArticulationPose(
                 offsetXDp = 0f,
                 offsetYDp = baseFloorY - meowPulse * 14f,
                 spineArch = 0.25f * meowPulse,
-                bodyStretch = 0.1f * meowPulse,
-                headTiltDeg = sin(p * PI.toFloat() * 4f) * 10f,
+                bodyStretch = 0.12f * meowPulse,
+                headTiltDeg = sin(p * PI.toFloat() * 4f) * 11f,
                 headDipY = -10f * meowPulse,
                 earTwitchDeg = 8f * meowPulse,
+                leftEarTiltDeg = 6f * meowPulse,
+                rightEarTiltDeg = -4f * meowPulse,
                 tailPhase = p * 10f,
-                tailExcitement = 1.3f,
+                tailExcitement = 1.35f,
                 eyeState = CatEyeState.WIDE_PLAYFUL,
-                mouthOpen = meowPulse.coerceIn(0f, 1f)
+                mouthOpen = meowPulse.coerceIn(0f, 1f),
+                squashX = 1f - 0.05f * meowPulse,
+                squashY = 1f + 0.07f * meowPulse
             )
         }
 
         PetAction.BELLY_RUB -> {
-            // Flips onto back on the floor, wiggling spine and pedaling all 4 paws in the air
+            // Flips onto back on the floor, wiggling spine and playfully paddling air biscuits
+            val rollEase = sin(p * PI.toFloat())
             CatArticulationPose(
                 offsetXDp = w4 * 18f,
-                offsetYDp = baseFloorY + 16f,
-                bodyRotationDeg = 180f + w4 * 16f,
+                offsetYDp = baseFloorY + 14f,
+                bodyRotationDeg = 180f + w4 * 18f,
                 spineArch = -0.35f * w4,
-                headTiltDeg = -w4 * 20f,
-                frontLeftLegDeg = w8 * 42f,
-                frontRightLegDeg = -w8 * 42f,
+                headTiltDeg = -w4 * 22f,
+                leftEarTiltDeg = w8 * 5f,
+                rightEarTiltDeg = -w8 * 5f,
+                frontLeftLegDeg = w8 * 44f,
+                frontRightLegDeg = -w8 * 44f,
                 backLeftLegDeg = -w8 * 38f,
                 backRightLegDeg = w8 * 38f,
-                frontLeftPawLift = 0.65f,
-                frontRightPawLift = 0.65f,
-                tailPhase = p * 14f,
-                tailExcitement = 1.5f,
+                frontLeftPawLift = 0.68f,
+                frontRightPawLift = 0.68f,
+                tailPhase = p * 15f,
+                tailExcitement = 1.6f,
                 eyeState = CatEyeState.HAPPY_CLOSED,
-                mouthOpen = 0.3f
+                mouthOpen = 0.28f,
+                blushIntensity = 0.72f,
+                squashX = 1f + 0.05f * rollEase,
+                squashY = 1f - 0.04f * rollEase,
+                pawWiggle = sin(p * 34f) * 0.85f
             )
         }
 
         PetAction.RUB_WHISKERS -> {
-            // Lifts front paws alternatingly up to cheeks/whiskers and tilts head into the paw
+            // Lifts front paws alternatingly up to cheeks/whiskers and tilts head tenderly into the paw
             val leftTurn = p < 0.5f
             val stroke = abs(sin(p * PI.toFloat() * 6f))
             CatArticulationPose(
                 offsetXDp = 0f,
                 offsetYDp = baseFloorY,
-                spineArch = 0.2f,
-                headTiltDeg = if (leftTurn) -16f * stroke else 16f * stroke,
+                spineArch = 0.22f,
+                headTiltDeg = if (leftTurn) -17f * stroke else 17f * stroke,
                 headDipY = 8f * stroke,
-                frontLeftPawLift = if (leftTurn) 0.85f * stroke else 0.1f,
-                frontRightPawLift = if (!leftTurn) 0.85f * stroke else 0.1f,
+                frontLeftPawLift = if (leftTurn) 0.88f * stroke else 0.1f,
+                frontRightPawLift = if (!leftTurn) 0.88f * stroke else 0.1f,
                 frontLeftLegDeg = if (leftTurn) -35f * stroke else 0f,
                 frontRightLegDeg = if (!leftTurn) 35f * stroke else 0f,
                 tailPhase = p * 7f,
-                eyeState = CatEyeState.HAPPY_CLOSED
+                eyeState = CatEyeState.HAPPY_CLOSED,
+                blushIntensity = 0.68f,
+                squashX = 1f + 0.04f * stroke,
+                squashY = 1f - 0.03f * stroke,
+                pawWiggle = sin(p * 30f) * 0.4f
             )
         }
 
         PetAction.KNEADING -> {
-            // Alternating front paws pressing down and lifting up ("making biscuits") with arched spine
+            // Alternating front paws pressing softly ("making biscuits") with gentle squash & arched spine
             val leftPress = (0.5f + 0.5f * sin(p * PI.toFloat() * 8f))
             val rightPress = (0.5f + 0.5f * sin(p * PI.toFloat() * 8f + PI.toFloat()))
+            val squish = abs(sin(p * PI.toFloat() * 8f))
             CatArticulationPose(
                 offsetXDp = w8 * 4f,
-                offsetYDp = baseFloorY + 4f,
-                spineArch = 0.45f + 0.15f * w8,
+                offsetYDp = baseFloorY + 4f + 3f * squish,
+                spineArch = 0.45f + 0.16f * w8,
                 headDipY = 10f + w4 * 4f,
-                headTiltDeg = w4 * 7f,
-                frontLeftPawLift = (1f - leftPress) * 0.55f,
-                frontRightPawLift = (1f - rightPress) * 0.55f,
-                frontLeftLegDeg = (leftPress - 0.5f) * 28f,
-                frontRightLegDeg = (rightPress - 0.5f) * 28f,
+                headTiltDeg = w4 * 8f,
+                frontLeftPawLift = (1f - leftPress) * 0.58f,
+                frontRightPawLift = (1f - rightPress) * 0.58f,
+                frontLeftLegDeg = (leftPress - 0.5f) * 30f,
+                frontRightLegDeg = (rightPress - 0.5f) * 30f,
                 tailPhase = p * 9f,
-                eyeState = CatEyeState.HAPPY_CLOSED
+                eyeState = CatEyeState.HAPPY_CLOSED,
+                blushIntensity = 0.72f,
+                squashX = 1f + 0.06f * squish,
+                squashY = 1f - 0.05f * squish,
+                pawWiggle = cos(p * PI.toFloat() * 8f) * 0.6f
             )
         }
 
         PetAction.JUMPING_AROUND -> {
-            // Dynamic leaping arcs across the room: crouch -> stretch in mid-air -> land!
+            // Bouncy leaping arcs with crouch anticipation & airborne stretch!
             val jumpArc = abs(sin(p * PI.toFloat() * 3f))
             val jumpDir = cos(p * PI.toFloat() * 3f)
             val jumpX = sin(p * PI.toFloat() * 2f) * (stageWidthDp * 0.24f)
             val jumpY = baseFloorY - jumpArc * (stageHeightDp * 0.28f)
+            val isAirborne = jumpArc > 0.28f
             CatArticulationPose(
                 offsetXDp = jumpX,
                 offsetYDp = jumpY,
-                bodyRotationDeg = jumpDir * 18f,
+                bodyRotationDeg = jumpDir * 19f,
                 spineArch = if (jumpArc > 0.4f) -0.35f else 0.4f,
                 bodyStretch = if (jumpArc > 0.3f) 0.28f * jumpArc else -0.15f,
-                frontLeftLegDeg = -45f * jumpArc,
-                frontRightLegDeg = -30f * jumpArc,
-                backLeftLegDeg = 45f * jumpArc,
-                backRightLegDeg = 35f * jumpArc,
-                tailPhase = p * 18f,
-                tailExcitement = 1.8f,
-                eyeState = CatEyeState.WIDE_PLAYFUL
+                headTiltDeg = jumpDir * 8f,
+                earTwitchDeg = jumpArc * 10f,
+                frontLeftLegDeg = -46f * jumpArc,
+                frontRightLegDeg = -32f * jumpArc,
+                backLeftLegDeg = 46f * jumpArc,
+                backRightLegDeg = 36f * jumpArc,
+                tailPhase = p * 20f,
+                tailExcitement = 1.85f,
+                eyeState = CatEyeState.WIDE_PLAYFUL,
+                squashX = if (isAirborne) 1f - 0.08f * jumpArc else 1.11f,
+                squashY = if (isAirborne) 1f + 0.10f * jumpArc else 0.89f
             )
         }
 
@@ -1579,7 +1803,9 @@ fun computeRealisticCatPose(
                         frontLeftPawLift = if (trackT > 0.6f) 0.16f else 0f,
                         tailPhase = p * 24f,
                         tailExcitement = 1.7f,
-                        eyeState = CatEyeState.WIDE_PLAYFUL
+                        eyeState = CatEyeState.WIDE_PLAYFUL,
+                        squashX = 1.10f + wiggle * 0.03f,
+                        squashY = 0.90f - wiggle * 0.02f
                     )
                 }
                 p < 0.72f -> {
@@ -1604,7 +1830,9 @@ fun computeRealisticCatPose(
                         tailPhase = p * 26f,
                         tailExcitement = 2.0f,
                         eyeState = CatEyeState.WIDE_PLAYFUL,
-                        showClaws = true
+                        showClaws = true,
+                        squashX = 0.91f,
+                        squashY = 1.11f
                     )
                 }
                 p < 0.86f -> {
@@ -1615,6 +1843,8 @@ fun computeRealisticCatPose(
                         offsetYDp = baseFloorY + 6f * squash,
                         spineArch = 0.28f * squash,
                         bodyStretch = -0.10f * squash,
+                        squashX = 1f + 0.14f * squash,
+                        squashY = 1f - 0.12f * squash,
                         headDipY = 12f * squash,
                         frontLeftPawLift = 0.25f * squash,
                         tailPhase = p * 14f,
@@ -3047,10 +3277,41 @@ fun DrawScope.drawArticulatedCat(
     val boxSize = minOf(size.width, size.height)
     val scale = boxSize / 200f
     val isPureWhite = primaryColor.red > 0.96f && primaryColor.green > 0.96f && primaryColor.blue > 0.96f
-    val darkerPrimary = if (isPureWhite) primaryColor else darkenColor(primaryColor, 0.80f)
+    val darkerPrimary = if (isPureWhite) Color(0xFFE7ECF2) else darkenColor(primaryColor, 0.80f)
+    val coatHighlight = if (isPureWhite) Color.White else lerp(primaryColor, Color.White, 0.24f)
+    val coatShade = if (isPureWhite) Color(0xFFEDF1F5) else darkenColor(primaryColor, 0.88f)
     val resolvedHeadColor = CatCustomizationCatalog.resolveHeadColorForCatType(primaryColor, headColor)
+    val headIsPureWhite = resolvedHeadColor.red > 0.96f && resolvedHeadColor.green > 0.96f && resolvedHeadColor.blue > 0.96f
+    val headHighlight = if (headIsPureWhite) Color.White else lerp(resolvedHeadColor, Color.White, 0.22f)
+    val headEdgeShade = if (headIsPureWhite) Color(0xFFEDF1F5) else darkenColor(resolvedHeadColor, 0.90f)
     val pinkAccent = Color(0xFFFF8DA1)
     val outlineDark = Color(0xFF2D221B)
+
+    // 0. Floor-anchored contact shadow rendered OUTSIDE bodyRotationDeg & squash transforms
+    // so Belly Roll / flips NEVER rotate the shadow off the floor.
+    val shadow = computeCatShadowGeometry(pose)
+    withTransform({
+        translate(
+            left = (size.width - boxSize) / 2f,
+            top = (size.height - boxSize) / 2f
+        )
+        scale(
+            scaleX = scale,
+            scaleY = scale,
+            pivot = Offset.Zero
+        )
+        scale(
+            scaleX = pose.scaleX,
+            scaleY = pose.scaleY,
+            pivot = Offset(100f, 174f)
+        )
+    }) {
+        drawOval(
+            color = Color(0xFF2B211B).copy(alpha = shadow.alpha),
+            topLeft = Offset(shadow.left, shadow.top),
+            size = Size(shadow.width, shadow.height)
+        )
+    }
 
     withTransform({
         translate(
@@ -3063,11 +3324,16 @@ fun DrawScope.drawArticulatedCat(
             scaleY = scale,
             pivot = Offset.Zero
         )
-        // Then apply pose scale and rotation around the virtual center (100, 108)
+        // Then apply pose scale, floor-anchored squash-and-stretch, and rotation around virtual center (100, 108)
         scale(
             scaleX = pose.scaleX,
             scaleY = pose.scaleY,
             pivot = Offset(100f, 108f)
+        )
+        scale(
+            scaleX = pose.squashX,
+            scaleY = pose.squashY,
+            pivot = Offset(100f, 172f)
         )
         rotate(
             degrees = pose.bodyRotationDeg,
@@ -3076,13 +3342,6 @@ fun DrawScope.drawArticulatedCat(
     }) {
         val archY = -pose.spineArch * 18f
         val stretchX = pose.bodyStretch * 22f
-
-        // 0. Soft warm Ghibli contact shadow beneath the paws
-        drawOval(
-            color = Color(0xFF3E2723).copy(alpha = 0.14f),
-            topLeft = Offset(54f - stretchX * 0.4f, 174f),
-            size = Size(92f + stretchX * 0.8f, 14f)
-        )
 
         // 1. MULTI-POSE EXPRESSIVE FLEXIBLE TAIL (10 distinct tail positions, strictly clamped inside 16..184 — ZERO clipping!)
         val tailCurve = computeTailCurvePoints(pose = pose, archY = archY, stretchX = stretchX)
@@ -3160,11 +3419,30 @@ fun DrawScope.drawArticulatedCat(
             )
             close()
         }
-        drawPath(path = torsoPath, color = primaryColor)
+        drawPath(
+            path = torsoPath,
+            brush = Brush.radialGradient(
+                colors = listOf(coatHighlight, primaryColor, coatShade),
+                center = Offset(94f, (bodyTop + bodyBottom) * 0.45f),
+                radius = 74f
+            )
+        )
+        if (isPureWhite) {
+            drawPath(
+                path = torsoPath,
+                color = Color(0xFFD5DCE4),
+                style = Stroke(width = 1.6f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            )
+        }
 
-        // Secondary Color Fluffy Belly / Chest Patch
+        // Secondary Color Fluffy Belly / Chest Patch with soft gradient depth
+        val bellyHighlight = lerp(secondaryColor, Color.White, 0.25f)
         drawOval(
-            color = secondaryColor,
+            brush = Brush.radialGradient(
+                colors = listOf(bellyHighlight, secondaryColor),
+                center = Offset(100f, bodyTop + 32f),
+                radius = 44f
+            ),
             topLeft = Offset(74f - stretchX * 0.2f, bodyTop + 14f),
             size = Size(52f + stretchX * 0.4f, (bodyBottom - bodyTop) * 0.78f)
         )
@@ -3217,7 +3495,7 @@ fun DrawScope.drawArticulatedCat(
         } else {
             drawArticulatedLeg(
                 hip = Offset(78f - stretchX * 0.25f, 142f + archY * 0.2f),
-                swingDeg = pose.frontLeftLegDeg,
+                swingDeg = pose.frontLeftLegDeg + pose.pawWiggle * 5f,
                 lift = pose.frontLeftPawLift,
                 legLength = 36f,
                 primaryColor = primaryColor,
@@ -3227,7 +3505,7 @@ fun DrawScope.drawArticulatedCat(
             )
             drawArticulatedLeg(
                 hip = Offset(122f + stretchX * 0.25f, 142f + archY * 0.2f),
-                swingDeg = pose.frontRightLegDeg,
+                swingDeg = pose.frontRightLegDeg - pose.pawWiggle * 5f,
                 lift = pose.frontRightPawLift,
                 legLength = 36f,
                 primaryColor = primaryColor,
@@ -3325,29 +3603,51 @@ fun DrawScope.drawArticulatedCat(
             // Fluffy Cheek Fur Tufts on both sides of the head
             val leftTuft = Path().apply {
                 moveTo(44f, 82f)
-                lineTo(29f, 90f)
-                lineTo(40f, 96f)
-                lineTo(31f, 104f)
-                lineTo(48f, 112f)
+                lineTo(27f, 90f)
+                lineTo(39f, 96f)
+                lineTo(29f, 105f)
+                lineTo(48f, 113f)
                 close()
             }
-            drawPath(leftTuft, color = resolvedHeadColor)
+            drawPath(leftTuft, color = headEdgeShade)
             val rightTuft = Path().apply {
                 moveTo(156f, 82f)
-                lineTo(171f, 90f)
-                lineTo(160f, 96f)
-                lineTo(169f, 104f)
-                lineTo(152f, 112f)
+                lineTo(173f, 90f)
+                lineTo(161f, 96f)
+                lineTo(171f, 105f)
+                lineTo(152f, 113f)
                 close()
             }
-            drawPath(rightTuft, color = resolvedHeadColor)
+            drawPath(rightTuft, color = headEdgeShade)
 
-            // Plump Rounded Cat Head
+            // Soft Plush Crown Tuft between the ears
+            val crownTuft = Path().apply {
+                moveTo(86f, 46f)
+                quadraticTo(92f, 34f, 98f, 44f)
+                quadraticTo(102f, 32f, 108f, 44f)
+                quadraticTo(114f, 37f, 116f, 47f)
+                close()
+            }
+            drawPath(crownTuft, color = headHighlight)
+
+            // Plump Rounded Cat Head with plush 3D coat shading matching the body coat
             drawOval(
-                color = resolvedHeadColor,
+                brush = Brush.radialGradient(
+                    colors = listOf(headHighlight, resolvedHeadColor, headEdgeShade),
+                    center = Offset(94f, 76f),
+                    radius = 74f
+                ),
                 topLeft = Offset(38f, 42f),
                 size = Size(124f, 94f)
             )
+            if (headIsPureWhite) {
+                drawOval(
+                    color = Color(0xFFD5DCE4),
+                    topLeft = Offset(38f, 42f),
+                    size = Size(124f, 94f),
+                    style = Stroke(width = 1.6f)
+                )
+            }
 
             if (pose.lookingAtScreen) {
                 // Cat's head is turned toward the TV screen in the background!
@@ -3374,10 +3674,14 @@ fun DrawScope.drawArticulatedCat(
                     drawLine(stripeColor, Offset(78f, 100f), Offset(122f, 100f), strokeWidth = 4.5f, cap = StrokeCap.Round)
                 }
             } else {
-                // Secondary Color Fluffy Muzzle & Chin Patch (keeps Luna's warm off-white face uniform)
-                val muzzleColor = if (resolvedHeadColor != primaryColor) resolvedHeadColor else secondaryColor
+                // Softly blended plush muzzle highlight that naturally matches the cat's body coat
+                val muzzleHighlight = if (headIsPureWhite) Color.White else lerp(resolvedHeadColor, Color.White, 0.16f)
                 drawOval(
-                    color = muzzleColor,
+                    brush = Brush.radialGradient(
+                        colors = listOf(muzzleHighlight, resolvedHeadColor.copy(alpha = 0f)),
+                        center = Offset(100f, 110f),
+                        radius = 34f
+                    ),
                     topLeft = Offset(68f, 91f),
                     size = Size(64f, 39f)
                 )
@@ -3448,8 +3752,18 @@ fun DrawScope.drawArticulatedCat(
                         val py = if (pose.crossEyed) 2.8f else pose.pupilOffsetY.coerceIn(-3.5f, 3.5f)
                         val lid = pose.slowBlinkAmount.coerceIn(0f, 1f)
 
-                        // Left Eye Iris + Live-Tracking Pupil + Dual Starlight Catchlights
-                        drawOval(eyeColor, topLeft = Offset(59f, 71f), size = Size(28f, 30f))
+                        // Left Eye Iris + Soft Radial Depth + Live-Tracking Pupil + Starlight Catchlights
+                        val leftIrisDeep = darkenColor(eyeColor, 0.72f)
+                        val leftIrisGlow = lerp(eyeColor, Color.White, 0.28f)
+                        drawOval(
+                            brush = Brush.radialGradient(
+                                colors = listOf(leftIrisGlow, eyeColor, leftIrisDeep),
+                                center = Offset(73f, 88f),
+                                radius = 16f
+                            ),
+                            topLeft = Offset(59f, 71f),
+                            size = Size(28f, 30f)
+                        )
                         drawOval(
                             outlineDark.copy(alpha = 0.28f),
                             topLeft = Offset(59f, 71f),
@@ -3460,8 +3774,18 @@ fun DrawScope.drawArticulatedCat(
                         drawCircle(Color.White, radius = 4.8f, center = Offset(68.5f + leftPx * 0.55f, 80.5f + py * 0.55f))
                         drawCircle(Color.White, radius = 2.3f, center = Offset(77.5f + leftPx * 0.4f, 91f + py * 0.4f))
 
-                        // Right Eye Iris + Live-Tracking Pupil + Dual Starlight Catchlights
-                        drawOval(rightEyeColor, topLeft = Offset(113f, 71f), size = Size(28f, 30f))
+                        // Right Eye Iris + Soft Radial Depth + Live-Tracking Pupil + Starlight Catchlights
+                        val rightIrisDeep = darkenColor(rightEyeColor, 0.72f)
+                        val rightIrisGlow = lerp(rightEyeColor, Color.White, 0.28f)
+                        drawOval(
+                            brush = Brush.radialGradient(
+                                colors = listOf(rightIrisGlow, rightEyeColor, rightIrisDeep),
+                                center = Offset(127f, 88f),
+                                radius = 16f
+                            ),
+                            topLeft = Offset(113f, 71f),
+                            size = Size(28f, 30f)
+                        )
                         drawOval(
                             outlineDark.copy(alpha = 0.28f),
                             topLeft = Offset(113f, 71f),
@@ -3716,7 +4040,18 @@ fun ClassicDoublerCatIcon(
                 cubicTo(145f, 172f, 148f, 135f, 138f, 115f)
                 close()
             }
-            drawPath(bodyPath, color = primaryColor)
+            drawPath(
+                bodyPath,
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        if (isPureWhite) Color.White else lerp(primaryColor, Color.White, 0.20f),
+                        primaryColor,
+                        if (isPureWhite) Color(0xFFEDF1F5) else darkenColor(primaryColor, 0.88f)
+                    ),
+                    center = Offset(96f, 138f),
+                    radius = 52f
+                )
+            )
 
             // Belly patch: M78,125 C72,140 74,168 85,172 L115,172 C126,168 128,140 122,125 Z
             val bellyPath = Path().apply {
@@ -3769,7 +4104,21 @@ fun ClassicDoublerCatIcon(
                 cubicTo(160f, 68f, 138f, 45f, 100f, 45f)
                 close()
             }
-            drawPath(headPath, color = headShade)
+            drawPath(
+                headPath,
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        if (isPureWhite) Color.White else lerp(headShade, Color.White, 0.18f),
+                        headShade,
+                        if (isPureWhite) Color(0xFFEDF1F5) else darkenColor(headShade, 0.90f)
+                    ),
+                    center = Offset(96f, 82f),
+                    radius = 66f
+                )
+            )
+            if (isPureWhite) {
+                drawPath(headPath, color = Color(0xFFD5DCE4), style = Stroke(width = 1.6f))
+            }
 
             // Tabby Forehead & Cheek Stripes (skipped for pure white coats)
             if (stripeColor != primaryColor) {

@@ -1,5 +1,8 @@
 package com.example.catgames
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -243,6 +246,7 @@ object SecretIds {
     const val BR_GUARDIAN_OF_DREAMS = "br_guardian_of_dreams"
     const val BR_CLOSET_CONQUEROR = "br_closet_conqueror"
     const val BR_DREAM_REALM_VISITOR = "br_dream_realm_visitor"
+    const val BR_BEDTIME_MILK = "br_bedtime_milk"
 
     // ===== GARDEN SUNROOM (22) =====
     const val GS_SUNBATHING_EXPERT = "gs_sunbathing_expert"
@@ -287,8 +291,10 @@ object SecretIds {
     const val CP_CROWN_OF_CUTIE_KAT = "cp_crown_of_cutie_kat"
     const val CP_ROYAL_CORONATION = "cp_royal_coronation"
     const val CP_TRUE_RULER = "cp_true_ruler"
+    const val CP_MOONLIT_CHANDELIER = "cp_moonlit_chandelier"
+    const val CP_SAKURA_COURT_WALTZ = "cp_sakura_court_waltz"
 
-    // ===== OUTDOOR CATIO (17) =====
+    // ===== OUTDOOR CATIO (19) =====
     const val OC_SKYWAY_STROLLER = "oc_skyway_stroller"
     const val OC_WINTER_BARK_SCRATCHER = "oc_winter_bark_scratcher"
     const val OC_BREEZE_WHISKERS = "oc_breeze_whiskers"
@@ -306,8 +312,10 @@ object SecretIds {
     const val OC_BIRDWATCHERS_PARADISE = "oc_birdwatchers_paradise"
     const val OC_PHANTOM_ROOFTOP_SEEKER = "oc_phantom_rooftop_seeker"
     const val OC_VISITOR_FROM_STARS = "oc_visitor_from_stars"
+    const val OC_CEDAR_NAP_BREEZE = "oc_cedar_nap_breeze"
+    const val OC_STARDUST_LOOKOUT = "oc_stardust_lookout"
 
-    // ===== GLOBAL / CROSS-ROOM / PERSONALITY (14) =====
+    // ===== GLOBAL / CROSS-ROOM / PERSONALITY (15) =====
     const val GL_HELLO_MEOW = "gl_hello_meow"
     const val GL_SQUEAKY_CLEAN = "gl_squeaky_clean"
     const val GL_LAP_NAPPER = "gl_lap_napper"
@@ -322,6 +330,8 @@ object SecretIds {
     const val GL_SPIRIT_MOUSE = "gl_spirit_mouse"
     const val GL_SPIRIT_OF_CAT_CITY = "gl_spirit_of_cat_city"
     const val GL_PRISMATIC_MIRACLE = "gl_prismatic_miracle"
+    const val GL_MIDNIGHT_SNACK = "gl_midnight_snack"
+    const val GL_AMBER_SANCTUARY = "gl_amber_sanctuary"
 }
 
 /**
@@ -330,7 +340,7 @@ object SecretIds {
  */
 object SecretCatalog {
 
-    val allSecrets: List<SecretDefinition> = listOf(
+    val builtInSecrets: List<SecretDefinition> = listOf(
         // =========================================================================
         // LIVING ROOM SECRETS (24): 5 Common, 8 Uncommon, 5 Rare, 3 Epic, 2 Legendary, 1 Mythical
         // =========================================================================
@@ -862,6 +872,17 @@ object SecretCatalog {
             bonusRewardLabel = "💭 Mythical Dream Crest",
             prerequisiteSecretIds = setOf(SecretIds.BR_DREAM_CHASER)
         ),
+        SecretDefinition(
+            id = SecretIds.BR_BEDTIME_MILK,
+            title = "Warm Bedtime Milk",
+            emoji = "🍼",
+            description = "Shared a cozy bowl of warm milk beside the glowing Bedroom nightstand lamp beneath the starry night sky.",
+            rarity = SecretRarity.UNCOMMON,
+            categories = setOf(SecretCategory.FEEDING, SecretCategory.ROOM),
+            area = SecretArea.BEDROOM,
+            rewardAffection = 20,
+            rewardCoins = 14
+        ),
 
         // =========================================================================
         // GARDEN SUNROOM SECRETS (22): 5 Common, 7 Uncommon, 4 Rare, 3 Epic, 2 Legendary, 1 Mythical
@@ -1330,9 +1351,31 @@ object SecretCatalog {
             bonusRewardLabel = "👑 Sovereign of Cat City Crest",
             prerequisiteSecretIds = setOf(SecretIds.CP_ROYAL_CORONATION)
         ),
+        SecretDefinition(
+            id = SecretIds.CP_MOONLIT_CHANDELIER,
+            title = "Moonlit Chandelier",
+            emoji = "🌟",
+            description = "Shared a gentle 3-pet cuddle beneath the Grand Cat Palace's glowing golden chandelier while a Full Moon shone outside.",
+            rarity = SecretRarity.RARE,
+            categories = setOf(SecretCategory.PETTING, SecretCategory.ROOM, SecretCategory.EVENT),
+            area = SecretArea.CAT_PALACE,
+            rewardAffection = 26,
+            rewardCoins = 18
+        ),
+        SecretDefinition(
+            id = SecretIds.CP_SAKURA_COURT_WALTZ,
+            title = "Sakura Court Waltz",
+            emoji = "🌸",
+            description = "Wore the Yanaka Sakura Bow beneath the lit Grand Cat Palace chandelier at Golden Hour and danced a graceful royal waltz!",
+            rarity = SecretRarity.EPIC,
+            categories = setOf(SecretCategory.OUTFIT, SecretCategory.ROOM, SecretCategory.BEHAVIOUR),
+            area = SecretArea.CAT_PALACE,
+            rewardAffection = 34,
+            rewardCoins = 22
+        ),
 
         // =========================================================================
-        // OUTDOOR CATIO SECRETS (17): 4 Common, 5 Uncommon, 3 Rare, 2 Epic, 2 Legendary, 1 Mythical
+        // OUTDOOR CATIO SECRETS (19): 5 Common, 5 Uncommon, 4 Rare, 2 Epic, 2 Legendary, 1 Mythical
         // =========================================================================
         SecretDefinition(
             id = SecretIds.OC_SKYWAY_STROLLER,
@@ -1524,10 +1567,32 @@ object SecretCatalog {
             rewardCoins = 75,
             bonusRewardLabel = "🛸 Starlight Visitor Emblem"
         ),
+        SecretDefinition(
+            id = SecretIds.OC_CEDAR_NAP_BREEZE,
+            title = "Cedar Breeze Napper",
+            emoji = "🍃",
+            description = "Curled up for a peaceful open-air nap on the Outdoor Catio cedar deck beneath a gentle sunlit breeze!",
+            rarity = SecretRarity.COMMON,
+            categories = setOf(SecretCategory.ROOM, SecretCategory.BEHAVIOUR, SecretCategory.SEASONAL),
+            area = SecretArea.OUTDOOR_CATIO,
+            rewardAffection = 12,
+            rewardCoins = 8
+        ),
+        SecretDefinition(
+            id = SecretIds.OC_STARDUST_LOOKOUT,
+            title = "Stardust Lookout",
+            emoji = "🌌",
+            description = "Wore the Galaxy Purr Scarf on the Outdoor Catio under a starry night sky and shared a cozy 3-pet purr streak!",
+            rarity = SecretRarity.RARE,
+            categories = setOf(SecretCategory.OUTFIT, SecretCategory.PETTING, SecretCategory.ROOM),
+            area = SecretArea.OUTDOOR_CATIO,
+            rewardAffection = 26,
+            rewardCoins = 18
+        ),
 
         // =========================================================================
-        // GLOBAL / CROSS-ROOM / PERSONALITY SECRETS (14)
-        // 4 Common, 3 Uncommon, 2 Rare, 2 Epic, 1 Legendary, 2 Mythical
+        // GLOBAL / CROSS-ROOM / PERSONALITY SECRETS (15)
+        // 4 Common, 3 Uncommon, 3 Rare, 2 Epic, 1 Legendary, 2 Mythical
         // =========================================================================
         SecretDefinition(
             id = SecretIds.GL_HELLO_MEOW,
@@ -1697,12 +1762,75 @@ object SecretCatalog {
             rewardAffection = 95,
             rewardCoins = 75,
             bonusRewardLabel = "🌈 Prismatic Rainbow Aura"
+        ),
+        SecretDefinition(
+            id = SecretIds.GL_MIDNIGHT_SNACK,
+            title = "Midnight Snack",
+            emoji = "🥛",
+            description = "Tiptoed up with the lamp off beneath a starry night sky for a quiet midnight snack of warm milk or fish!",
+            rarity = SecretRarity.RARE,
+            categories = setOf(SecretCategory.FEEDING, SecretCategory.EVENT),
+            area = SecretArea.GLOBAL,
+            rewardAffection = 24,
+            rewardCoins = 16
+        ),
+        SecretDefinition(
+            id = SecretIds.GL_AMBER_SANCTUARY,
+            title = "Amber Sanctuary",
+            emoji = "🌇",
+            description = "Shared a gentle 3-pet purr streak in today's Daily Favorite Room bathed in warm Yanaka Golden Hour light.",
+            rarity = SecretRarity.RARE,
+            categories = setOf(SecretCategory.PETTING, SecretCategory.ROOM, SecretCategory.SEASONAL),
+            area = SecretArea.GLOBAL,
+            rewardAffection = 24,
+            rewardCoins = 16
         )
     )
 
-    private val byIdMap: Map<String, SecretDefinition> = allSecrets.associateBy { it.id }
+    private val builtInByIdMap: Map<String, SecretDefinition> = builtInSecrets.associateBy { it.id }
 
-    fun byId(id: String): SecretDefinition? = byIdMap[id]
+    var catalogVersion by mutableIntStateOf(0)
+        private set
+
+    @Volatile
+    private var liveEntries: List<LiveSecretEntry> = emptyList()
+
+    @Volatile
+    private var mergedSecrets: List<SecretDefinition> = builtInSecrets
+
+    @Volatile
+    private var mergedByIdMap: Map<String, SecretDefinition> = builtInByIdMap
+
+    val allSecrets: List<SecretDefinition>
+        get() = mergedSecrets
+
+    fun byId(id: String): SecretDefinition? = mergedByIdMap[id]
+
+    fun liveSecretEntries(): List<LiveSecretEntry> = liveEntries
+
+    @Synchronized
+    fun registerLiveSecrets(entries: List<LiveSecretEntry>) {
+        val seenIds = HashSet<String>(builtInByIdMap.keys)
+        val uniqueEntries = ArrayList<LiveSecretEntry>()
+        for (entry in entries) {
+            if (seenIds.add(entry.definition.id)) {
+                uniqueEntries.add(entry)
+            }
+        }
+        liveEntries = uniqueEntries
+        val merged = builtInSecrets + uniqueEntries.map { it.definition }
+        mergedSecrets = merged
+        mergedByIdMap = merged.associateBy { it.id }
+        catalogVersion++
+    }
+
+    @Synchronized
+    fun clearLiveSecrets() {
+        liveEntries = emptyList()
+        mergedSecrets = builtInSecrets
+        mergedByIdMap = builtInByIdMap
+        catalogVersion++
+    }
 
     fun canUnlock(secret: SecretDefinition, discoveredIds: Set<String>): Boolean {
         if (secret.id in discoveredIds) return false
@@ -1854,7 +1982,7 @@ object SecretCatalog {
         fun hasCycle(id: String): Boolean {
             if (id in visited) return false
             if (!visiting.add(id)) return true
-            val secret = byIdMap[id] ?: return false
+            val secret = byId(id) ?: return false
             for (prereq in secret.prerequisiteSecretIds) {
                 if (hasCycle(prereq)) return true
             }
@@ -2296,6 +2424,11 @@ object SecretEngine {
                 ) {
                     tryUnlock(SecretIds.GL_PRISMATIC_MIRACLE)
                 }
+                if (ctx.petStreak >= 3 && ctx.isDailyFavoriteRoom &&
+                    ctx.weather == WorldWeather.GOLDEN_HOUR
+                ) {
+                    tryUnlock(SecretIds.GL_AMBER_SANCTUARY)
+                }
                 if (ctx.room == HouseRoom.LIVING_ROOM && event.isTailPet && ctx.livingRoomTailPetCount >= 10) {
                     tryUnlock(SecretIds.GL_TAIL_MOONWALK)
                 }
@@ -2326,10 +2459,19 @@ object SecretEngine {
                         if (ctx.petStreak >= 5) {
                             tryUnlock(SecretIds.CP_HEIR_TO_THRONE)
                         }
+                        if (ctx.isLampOn && ctx.weather == WorldWeather.FULL_MOON && ctx.petStreak >= 3) {
+                            tryUnlock(SecretIds.CP_MOONLIT_CHANDELIER)
+                        }
                     }
                     HouseRoom.OUTDOOR_CATIO -> {
                         if (ctx.weather == WorldWeather.GOLDEN_HOUR) {
                             tryUnlock(SecretIds.OC_GOLDEN_ROOFTOP_SUNSET)
+                        }
+                        if (ctx.equippedAccessory == CatAccessory.STARLIGHT_SCARF &&
+                            ctx.isNightSky &&
+                            ctx.petStreak >= 3
+                        ) {
+                            tryUnlock(SecretIds.OC_STARDUST_LOOKOUT)
                         }
                         if (ctx.petStreak >= 5 &&
                             (ctx.weather == WorldWeather.SUNNY_BREEZE || ctx.weather == WorldWeather.GOLDEN_HOUR)
@@ -2360,6 +2502,9 @@ object SecretEngine {
                     st = st.copy(fedFoods = fed)
                     if (fed.containsAll(setOf(PetAction.FEED_MILK.name, PetAction.FEED_FISH.name))) {
                         tryUnlock(SecretIds.GL_GOURMET_KITTY)
+                    }
+                    if (!ctx.isLampOn && ctx.isNightSky) {
+                        tryUnlock(SecretIds.GL_MIDNIGHT_SNACK)
                     }
                 }
                 if (action == PetAction.RAINBOW_ZOOMIES && ctx.weather == WorldWeather.FULL_MOON) {
@@ -2505,6 +2650,9 @@ object SecretEngine {
                         ) {
                             tryUnlock(SecretIds.BR_STAR_GAZER)
                         }
+                        if (action == PetAction.FEED_MILK && ctx.isLampOn && ctx.isNightSky) {
+                            tryUnlock(SecretIds.BR_BEDTIME_MILK)
+                        }
                     }
 
                     HouseRoom.GARDEN_SUNROOM -> {
@@ -2619,6 +2767,13 @@ object SecretEngine {
                         ) {
                             tryUnlock(SecretIds.CP_ROYAL_CORONATION)
                         }
+                        if ((action == PetAction.ROYAL_STRETCH || action == PetAction.CIRCLE_SPIN || action == PetAction.MOONWALK) &&
+                            ctx.equippedAccessory == CatAccessory.SAKURA_RIBBON &&
+                            ctx.weather == WorldWeather.GOLDEN_HOUR &&
+                            ctx.isLampOn
+                        ) {
+                            tryUnlock(SecretIds.CP_SAKURA_COURT_WALTZ)
+                        }
                     }
 
                     HouseRoom.OUTDOOR_CATIO -> {
@@ -2676,6 +2831,11 @@ object SecretEngine {
                         ) {
                             tryUnlock(SecretIds.OC_ROOFTOP_MOONWALK)
                         }
+                        if ((action == PetAction.SLEEP_NAP || action == PetAction.LAP_NAP) &&
+                            ctx.weather == WorldWeather.SUNNY_BREEZE
+                        ) {
+                            tryUnlock(SecretIds.OC_CEDAR_NAP_BREEZE)
+                        }
                     }
                 }
 
@@ -2710,6 +2870,18 @@ object SecretEngine {
         // Cross-cutting milestone check: Mythical "Spirit of Cat City" (Bond Lv 10+ & 25+ discovered secrets)
         if (CutieKatProgression.bondLevelFromXp(ctx.affectionXp) >= 10 && activeDiscovered.size >= 25) {
             tryUnlock(SecretIds.GL_SPIRIT_OF_CAT_CITY)
+        }
+
+        // Evaluate Live OTA Secrets synced from GitHub live-secrets feed
+        for (liveEntry in SecretCatalog.liveSecretEntries()) {
+            val def = liveEntry.definition
+            if (def.id !in activeDiscovered &&
+                SecretCatalog.canUnlock(def, activeDiscovered) &&
+                liveEntry.condition.matches(event, ctx, activeDiscovered)
+            ) {
+                activeDiscovered.add(def.id)
+                unlocked.add(def)
+            }
         }
 
         return st to unlocked

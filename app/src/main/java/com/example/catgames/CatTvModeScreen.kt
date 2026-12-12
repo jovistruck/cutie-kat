@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -62,12 +63,25 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.catgames.i18n.AppLanguage
+import com.example.catgames.i18n.LocalStrings
+import com.example.catgames.ui.components.AppIcons
+import com.example.catgames.ui.components.ModernCareDockButton
+import com.example.catgames.ui.components.ModernFilterChip
+import com.example.catgames.ui.components.ModernSecondaryButton
+import com.example.catgames.ui.components.ModernTopPillButton
+import com.example.catgames.ui.components.stripUiEmojis
 import com.example.catgames.ui.theme.CatBrownText
+import com.example.catgames.ui.theme.CatCream
 import com.example.catgames.ui.theme.CatOrange
 import com.example.catgames.ui.theme.CatOrangeDark
 import com.example.catgames.ui.theme.CatSurface
 import com.example.catgames.ui.theme.GhibliGold
 import com.example.catgames.ui.theme.GhibliWashi
+import com.example.catgames.ui.theme.LocalSeasonalPalette
+import com.example.catgames.ui.theme.LocalSeasonalTheme
+import com.example.catgames.ui.theme.ShellBorder
+import com.example.catgames.ui.theme.WarmAmberSoft
 import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.abs
@@ -329,10 +343,16 @@ fun CatTvModeScreen(
     onSelectPropColor: (Color) -> Unit = {},
     onSelectBedColor: (Color) -> Unit = {},
     onSelectRoom: (HouseRoom) -> Unit = {},
+    appLanguage: AppLanguage = AppLanguage.DEFAULT,
+    onSelectLanguage: (AppLanguage) -> Unit = {},
     onNavigateHome: () -> Unit,
     onNavigatePetMode: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val strings = LocalStrings.current
+    val latestStrings by rememberUpdatedState(strings)
+    val activeSeason = LocalSeasonalTheme.current
+    val seasonalPalette = LocalSeasonalPalette.current
     val haptic = LocalHapticFeedback.current
     val displayName = catNickname.ifBlank { catName }
     var currentChannel by remember { mutableStateOf(CatTvChannel.BIRD_GARDEN) }
@@ -352,7 +372,7 @@ fun CatTvModeScreen(
     var careTriggerId by remember { mutableIntStateOf(0) }
     val careProgress = remember { Animatable(0f) }
     var busyNotice by remember { mutableStateOf<String?>(null) }
-    var discoveryToast by remember { mutableStateOf<String?>(null) }
+    var tvDiscoveryQueue by remember { mutableStateOf<List<SecretDefinition>>(emptyList()) }
     var localTrackerState by remember { mutableStateOf(secretTrackerState) }
     var localDiscoveredIds by remember { mutableStateOf(discoveredSecrets) }
     LaunchedEffect(secretTrackerState) {
@@ -399,9 +419,9 @@ fun CatTvModeScreen(
     val latestIsLampOn by rememberUpdatedState(isLampOn)
 
     fun showBusyFeedback(active: PetAction? = null) {
-        // Hide activity/status labels for all non-care actions; only display for the 5 core Care actions!
-        val careAction = (active ?: latestActiveCareAction)?.takeIf { it.isCareAction } ?: return
-        busyNotice = "$displayName is ${careAction.busyLabel} right now!"
+        if (active != null || latestActiveCareAction != null) {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        }
     }
 
     fun dispatchCareSecretEvent(event: SecretEvent) {
@@ -435,7 +455,9 @@ fun CatTvModeScreen(
             if (isNew) {
                 localDiscoveredIds = localDiscoveredIds + secret.id
                 CatSoundEngine.playSecretDiscoveryFanfare(secret.rarity)
-                discoveryToast = "✨ ${secret.rarity.label} Secret: ${secret.emoji} ${secret.title}! (+${secret.rewardCoins}🐾)"
+                if (tvDiscoveryQueue.none { it.id == secret.id }) {
+                    tvDiscoveryQueue = tvDiscoveryQueue + secret
+                }
             }
         }
     }
@@ -468,7 +490,7 @@ fun CatTvModeScreen(
     )
 
     fun switchChannel(next: CatTvChannel? = null) {
-        CatSoundEngine.playSwitchClick()
+        CatSoundEngine.playSoftPop()
         val channels = CatTvChannel.entries
         currentChannel = next ?: channels[(currentChannel.ordinal + 1) % channels.size]
         channelSeed = Random.nextInt() // Randomizes the video layout every time a channel is watched!
@@ -507,7 +529,7 @@ fun CatTvModeScreen(
                 if (popcornLevel > 1) popcornLevel-- else popcornLevel = 5
                 CatSoundEngine.playForAction(PetAction.FEED_FISH)
             }
-            CatTvAntic.PEEK_BEHIND_TV -> CatSoundEngine.playMeow()
+            CatTvAntic.PEEK_BEHIND_TV -> CatSoundEngine.playNaturalCatVocal(CatVocalMood.CURIOUS, force = true)
             CatTvAntic.TOP_OF_TV -> CatSoundEngine.playForAction(PetAction.CLIMB_WALL)
             CatTvAntic.STEP_ON_REMOTE -> {
                 switchChannel()
@@ -568,13 +590,6 @@ fun CatTvModeScreen(
         }
     }
 
-    LaunchedEffect(discoveryToast) {
-        if (discoveryToast != null) {
-            delay(3200L)
-            discoveryToast = null
-        }
-    }
-
     LaunchedEffect(careTriggerId) {
         val care = activeCareAction ?: return@LaunchedEffect
         val token = activeCareToken
@@ -622,14 +637,15 @@ fun CatTvModeScreen(
         }
     }
 
+    Box(modifier = modifier.fillMaxSize()) {
     Column(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFFFDF6EC))
+            .background(seasonalPalette.background)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // 1. TOP NAVIGATION & STATUS BAR (All buttons & Paw Coins have clear emojis!)
+        // 1. TOP NAVIGATION & STATUS BAR (Material Symbols Rounded icons, zero emojis!)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -642,107 +658,85 @@ fun CatTvModeScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Surface(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .border(2.dp, CatOrangeDark, CircleShape)
-                        .clickable(role = Role.Button, onClick = onNavigateHome),
-                    shape = CircleShape,
-                    color = CatSurface,
-                    shadowElevation = 3.dp
-                ) {
-                    Text(
-                        text = "🏠 Home",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp,
-                        color = CatBrownText,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                    )
-                }
+                ModernTopPillButton(
+                    text = stripUiEmojis(strings["tv.nav.home"]),
+                    onClick = {
+                        CatSoundEngine.playMenuNavigate()
+                        onNavigateHome()
+                    },
+                    containerColor = GhibliWashi,
+                    borderColor = ShellBorder,
+                    leadingIcon = AppIcons.Home
+                )
 
-                Surface(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .border(2.dp, CatOrangeDark, CircleShape)
-                        .clickable(role = Role.Button, onClick = onNavigatePetMode),
-                    shape = CircleShape,
-                    color = CatSurface,
-                    shadowElevation = 3.dp
-                ) {
-                    Text(
-                        text = "🏡 Pet Mode",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp,
-                        color = CatBrownText,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                    )
-                }
+                ModernTopPillButton(
+                    text = stripUiEmojis(strings["tv.nav.pet_mode"]),
+                    onClick = {
+                        CatSoundEngine.playMenuNavigate()
+                        onNavigatePetMode()
+                    },
+                    containerColor = GhibliWashi,
+                    borderColor = ShellBorder,
+                    leadingIcon = AppIcons.Pets
+                )
 
                 // Existing Studio accessible directly from Cat TV Mode!
-                Surface(
-                    modifier = Modifier
-                        .alpha(if (isBusyLocked) 0.45f else 1f)
-                        .clip(CircleShape)
-                        .border(2.dp, CatOrangeDark, CircleShape)
-                        .clickable(role = Role.Button) {
-                            if (tvActionLock.isBusy || latestActiveCareAction != null || latestCurrentAntic != null) {
-                                showBusyFeedback()
-                            } else {
-                                showStudioDialog = true
-                            }
-                        },
-                    shape = CircleShape,
-                    color = Color(0xFFFFE082),
-                    shadowElevation = 3.dp
-                ) {
-                    Text(
-                        text = "🎨 Studio",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp,
-                        color = CatBrownText,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                    )
-                }
+                ModernTopPillButton(
+                    text = stripUiEmojis(strings["tv.nav.studio"]),
+                    enabled = !isBusyLocked,
+                    onClick = {
+                        if (tvActionLock.isBusy || latestActiveCareAction != null || latestCurrentAntic != null) {
+                            showBusyFeedback()
+                        } else {
+                            CatSoundEngine.playMenuNavigate()
+                            showStudioDialog = true
+                        }
+                    },
+                    containerColor = GhibliWashi,
+                    borderColor = ShellBorder,
+                    leadingIcon = AppIcons.Studio
+                )
 
-                Surface(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .border(2.dp, CatOrangeDark, CircleShape)
-                        .clickable(role = Role.Button, onClick = onToggleSound),
-                    shape = CircleShape,
-                    color = if (isSoundEnabled) CatSurface else Color(0xFFCFD8DC),
-                    shadowElevation = 3.dp
-                ) {
-                    Text(
-                        text = if (isSoundEnabled) "🔊 Sound ON" else "🔇 Muted",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp,
-                        color = CatBrownText,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                    )
-                }
+                ModernTopPillButton(
+                    text = stripUiEmojis(if (isSoundEnabled) strings["tv.nav.sound"] else strings["tv.nav.muted"]),
+                    onClick = onToggleSound,
+                    containerColor = if (isSoundEnabled) GhibliWashi else CatSurface,
+                    borderColor = ShellBorder,
+                    leadingIcon = if (isSoundEnabled) AppIcons.VolumeUp else AppIcons.VolumeOff
+                )
             }
 
             Spacer(modifier = Modifier.width(8.dp))
 
             Surface(
                 shape = RoundedCornerShape(16.dp),
-                color = Color(0xFFFFF8E1),
-                modifier = Modifier.border(1.5.dp, Color(0xFFFFB300), RoundedCornerShape(16.dp))
+                color = WarmAmberSoft,
+                modifier = Modifier.border(1.5.dp, ShellBorder, RoundedCornerShape(16.dp))
             ) {
-                Text(
-                    text = "🐾 $pawCoins Coins",
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 13.sp,
-                    color = CatBrownText,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-                )
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(
+                        imageVector = AppIcons.Coins,
+                        contentDescription = null,
+                        tint = GhibliGold,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Text(
+                        text = strings.formatNumber(pawCoins),
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 13.sp,
+                        color = CatBrownText
+                    )
+                }
             }
         }
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        // 2. LOGICAL CHANNEL SELECTOR BAR (with emojis & instant scene randomization on every watch!)
+        // 2. LOGICAL CHANNEL SELECTOR BAR (Material Symbols Rounded + instant scene randomization)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -752,51 +746,31 @@ fun CatTvModeScreen(
         ) {
             CatTvChannel.entries.forEach { channel ->
                 val selected = currentChannel == channel && isTvPowerOn
-                Surface(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(16.dp))
-                        .border(
-                            width = 1.5.dp,
-                            color = if (selected) CatOrangeDark else Color(0xFFD7CCC8),
-                            shape = RoundedCornerShape(16.dp)
-                        )
-                        .clickable {
-                            isTvPowerOn = true
-                            switchChannel(channel)
-                        },
-                    shape = RoundedCornerShape(16.dp),
-                    color = if (selected) CatOrange else CatSurface
-                ) {
-                    Text(
-                        text = "${channel.emoji} ${channel.title}",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp,
-                        color = if (selected) Color.White else CatBrownText,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-                    )
-                }
+                ModernFilterChip(
+                    text = stripUiEmojis(strings.tvChannelTitle(channel)),
+                    selected = selected,
+                    leadingIcon = AppIcons.iconForTvChannel(channel),
+                    onClick = {
+                        isTvPowerOn = true
+                        switchChannel(channel)
+                    }
+                )
             }
 
             // Button to re-randomize the current channel's scene anytime
-            Surface(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(16.dp))
-                    .border(1.5.dp, CatOrangeDark, RoundedCornerShape(16.dp))
-                    .clickable {
-                        CatSoundEngine.playSwitchClick()
-                        channelSeed = Random.nextInt()
-                    },
-                shape = RoundedCornerShape(16.dp),
-                color = Color(0xFFFFF8E1)
-            ) {
-                Text(
-                    text = "🎲 New Episode",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 12.sp,
-                    color = CatBrownText,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-                )
-            }
+            ModernSecondaryButton(
+                text = stripUiEmojis(strings["tv.new_episode"]),
+                onClick = {
+                    CatSoundEngine.playSoftPop()
+                    channelSeed = Random.nextInt()
+                },
+                containerColor = CatSurface,
+                borderColor = ShellBorder,
+                height = 34.dp,
+                fontSize = 12.sp,
+                shape = RoundedCornerShape(14.dp),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+            )
         }
 
         Spacer(modifier = Modifier.height(8.dp))
@@ -807,7 +781,7 @@ fun CatTvModeScreen(
                 .fillMaxWidth()
                 .weight(1f)
                 .clip(RoundedCornerShape(28.dp))
-                .border(3.dp, CatOrange.copy(alpha = 0.45f), RoundedCornerShape(28.dp))
+                .border(2.dp, ShellBorder, RoundedCornerShape(28.dp))
                 .pointerInput(Unit) {
                     detectTapGestures { tap ->
                         if (tvActionLock.isBusy || latestActiveCareAction != null || latestCurrentAntic != null) {
@@ -1177,6 +1151,15 @@ fun CatTvModeScreen(
                             isLampOn = isLampOn,
                             propColor = propColor
                         )
+                        drawSeasonalRoomDecorations(
+                            season = activeSeason,
+                            room = null,
+                            w = w,
+                            h = h,
+                            floorTop = floorTop,
+                            idleTimeSec = lookClock * 7f,
+                            isWindowNight = !isLampOn
+                        )
                         // Dim room behind the cat when lamp is turned off so cat coat/face colors stay consistent
                         if (!isLampOn) {
                             drawRect(
@@ -1338,8 +1321,7 @@ fun CatTvModeScreen(
             }
 
             // Display Care Action Status Pill ONLY for the 5 core Care actions (Cat Nap, Fish, Milk, Toilet, Shower)
-            val statusMessage = (if (careNow != null) busyNotice else null) ?: discoveryToast ?: careNow?.let { "${it.emoji} ${it.statusBubble}" }
-            if (statusMessage != null) {
+            if (careNow != null) {
                 Surface(
                     shape = RoundedCornerShape(18.dp),
                     color = GhibliWashi.copy(alpha = 0.94f),
@@ -1347,30 +1329,46 @@ fun CatTvModeScreen(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .padding(top = 10.dp, start = 14.dp, end = 14.dp)
-                        .border(1.5.dp, GhibliGold.copy(alpha = 0.55f), RoundedCornerShape(18.dp))
+                        .border(1.5.dp, ShellBorder, RoundedCornerShape(18.dp))
                 ) {
                     Column(
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Text(
-                            text = statusMessage,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = CatBrownText
-                        )
-                        if (careNow != null && busyNotice == null && discoveryToast == null) {
-                            Spacer(modifier = Modifier.height(4.dp))
-                            LinearProgressIndicator(
-                                progress = { careP.coerceIn(0f, 1f) },
-                                color = CatOrange,
-                                trackColor = Color(0xFFFFE0B2),
-                                modifier = Modifier
-                                    .width(120.dp)
-                                    .height(4.dp)
-                                    .clip(RoundedCornerShape(2.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = AppIcons.iconForCareAction(careNow),
+                                contentDescription = null,
+                                tint = CatOrangeDark,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(
+                                text = stripUiEmojis(
+                                    strings.format(
+                                        "pet.care_pill",
+                                        "emoji" to "",
+                                        "name" to displayName,
+                                        "activity" to strings.actionBusyLabel(careNow)
+                                    )
+                                ),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = CatBrownText
                             )
                         }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        LinearProgressIndicator(
+                            progress = { careP.coerceIn(0f, 1f) },
+                            color = CatOrange,
+                            trackColor = CatSurface,
+                            modifier = Modifier
+                                .width(120.dp)
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                        )
                     }
                 }
             }
@@ -1378,69 +1376,66 @@ fun CatTvModeScreen(
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        // 4. CORE CARE DOCK IN CAT TV MODE (Milk, Fish, Toilet, Shower & Cat Nap — identical to Pet Mode!)
+        // 4. CORE CARE & PLAY DOCK IN CAT TV MODE (All disabled cleanly while any action/antic is in progress)
         Text(
-            text = "🍿 $displayName's TV Lounge • Tap $displayName directly to play, or use Care below!",
+            text = stripUiEmojis(strings.format("tv.footer_hint", "name" to displayName)),
             fontSize = 11.sp,
             fontWeight = FontWeight.SemiBold,
             color = CatBrownText.copy(alpha = 0.78f),
-            maxLines = 1
+            maxLines = 2
         )
         Spacer(modifier = Modifier.height(4.dp))
+        val playLabelTv = remember(strings) {
+            val localized = strings["pet.nav.play"]
+            stripUiEmojis(localized).takeIf { it.isNotBlank() && !localized.startsWith("pet.") } ?: "Play"
+        }
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .border(1.5.dp, GhibliGold.copy(alpha = 0.45f), RoundedCornerShape(22.dp)),
+                .border(1.5.dp, ShellBorder, RoundedCornerShape(22.dp)),
             shape = RoundedCornerShape(22.dp),
             color = GhibliWashi
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    .padding(horizontal = 6.dp, vertical = 7.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 PetAction.careActions.forEach { careAction ->
                     val isSelected = activeCareAction == careAction
                     val enabled = !isBusyLocked
-                    Surface(
-                        modifier = Modifier
-                            .weight(1f)
-                            .alpha(if (enabled || isSelected) 1f else 0.45f)
-                            .clip(RoundedCornerShape(16.dp))
-                            .border(
-                                width = 1.5.dp,
-                                color = if (isSelected) CatOrangeDark else Color(0xFFE6C8A5),
-                                shape = RoundedCornerShape(16.dp)
-                            )
-                            .clickable(enabled = enabled) {
-                                triggerCareAction(careAction)
-                            },
-                        shape = RoundedCornerShape(16.dp),
-                        color = if (isSelected) CatOrange else CatSurface
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 7.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Text(
-                                text = careAction.emoji,
-                                fontSize = 18.sp
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = careAction.title,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = if (isSelected) Color.White else CatBrownText,
-                                maxLines = 1
-                            )
-                        }
-                    }
+                    ModernCareDockButton(
+                        icon = AppIcons.iconForCareAction(careAction),
+                        title = stripUiEmojis(strings.actionTitle(careAction)),
+                        isSelected = isSelected,
+                        enabled = enabled,
+                        onClick = { triggerCareAction(careAction) },
+                        modifier = Modifier.weight(1f)
+                    )
                 }
+                ModernCareDockButton(
+                    icon = AppIcons.PlayAction,
+                    title = playLabelTv,
+                    isSelected = currentAntic != null,
+                    enabled = !isBusyLocked,
+                    onClick = { triggerAntic(pickFreshTvAntic(), isAutonomous = false) },
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
+    }
+
+        SecretDiscoveryBanner(
+            secret = tvDiscoveryQueue.firstOrNull(),
+            queuedRemainingCount = (tvDiscoveryQueue.size - 1).coerceAtLeast(0),
+            onOpenJournal = { tvDiscoveryQueue = tvDiscoveryQueue.drop(1) },
+            onDismiss = { tvDiscoveryQueue = tvDiscoveryQueue.drop(1) },
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 8.dp)
+        )
     }
 
     // Reuses the EXACT existing Studio dialog (no duplicate Studio screens or menus!)
@@ -1462,6 +1457,8 @@ fun CatTvModeScreen(
             onSelectPropColor = onSelectPropColor,
             onSelectBedColor = onSelectBedColor,
             onSelectRoom = onSelectRoom,
+            appLanguage = appLanguage,
+            onSelectLanguage = onSelectLanguage,
             onDismiss = { showStudioDialog = false }
         )
     }

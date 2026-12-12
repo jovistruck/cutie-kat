@@ -30,14 +30,18 @@ fun DrawScope.drawGhibliWindowSkyAndJapaneseRoofs(
     height: Float,
     weather: WorldWeather,
     isWindowNight: Boolean,
-    idleTimeSec: Float
+    idleTimeSec: Float,
+    season: SeasonalTheme = SeasonalTheme.SPRING
 ) {
+    val palette = seasonalPaletteFor(season)
     val effectiveNight = isWindowNight || weather == WorldWeather.FULL_MOON
     val skyColors = when {
+        effectiveNight && season == SeasonalTheme.SPOOKY_HALLOWEEN ->
+            listOf(Color(0xFF1F183D), Color(0xFF3E2D6B), Color(0xFF6B4882))
         effectiveNight -> listOf(Color(0xFF172243), Color(0xFF2B3E6B), Color(0xFF475C8D))
         weather == WorldWeather.GENTLE_RAIN -> listOf(Color(0xFF7B93A4), Color(0xFFA6BBC7), Color(0xFFD5E1E6))
         weather == WorldWeather.GOLDEN_HOUR -> listOf(Color(0xFFE8936C), Color(0xFFF6BE8A), Color(0xFFFDE6B8))
-        else -> listOf(Color(0xFF6BB7E0), Color(0xFFA6DCF2), Color(0xFFF5F2DC))
+        else -> listOf(palette.windowSkyDayTop, palette.windowSkyDayMid, palette.windowSkyDayBottom)
     }
 
     clipRect(left = left, top = top, right = left + width, bottom = top + height) {
@@ -78,21 +82,21 @@ fun DrawScope.drawGhibliWindowSkyAndJapaneseRoofs(
             drawCircle(cloudTint.copy(alpha = 0.84f), radius = 9.dp.toPx(), center = Offset(cx + 22.dp.toPx(), cy))
         }
 
-        // Distant lush Japanese cedar hillside
-        val hillColor = if (effectiveNight) Color(0xFF213748) else Color(0xFF7CA67B)
+        // Distant lush Japanese hillside adapted per active season
+        val hillColor = if (effectiveNight) Color(0xFF213748) else palette.hillFar
         drawOval(
             color = hillColor,
             topLeft = Offset(left - width * 0.1f, top + height * 0.66f),
             size = Size(width * 0.72f, height * 0.45f)
         )
         drawOval(
-            color = if (effectiveNight) Color(0xFF1A2B3C) else Color(0xFF668E68),
+            color = if (effectiveNight) Color(0xFF1A2B3C) else palette.hillNear,
             topLeft = Offset(left + width * 0.32f, top + height * 0.62f),
             size = Size(width * 0.80f, height * 0.48f)
         )
 
         // Silhouetted chic Japanese curved kawara-tiled rooftops of Cat City!
-        val roofColor = if (effectiveNight) Color(0xFF172033) else Color(0xFF4B5563).copy(alpha = 0.72f)
+        val roofColor = if (effectiveNight) Color(0xFF172033) else palette.roofColor.copy(alpha = 0.78f)
         val roofY = top + height * 0.82f
         val roof1 = Path().apply {
             moveTo(left + width * 0.06f, roofY + 12.dp.toPx())
@@ -110,6 +114,40 @@ fun DrawScope.drawGhibliWindowSkyAndJapaneseRoofs(
             close()
         }
         drawPath(roof2, color = roofColor)
+        // Seasonal window accents: snow-capped roofs (Winter/Christmas), cherry blossom canopy (Sakura),
+        // or a cute perched black cat silhouette on the neighbor's moonlit roof (Halloween)!
+        if (season == SeasonalTheme.SNOWY_WINTER || season == SeasonalTheme.CHRISTMAS) {
+            drawLine(
+                color = Color.White.copy(alpha = 0.88f),
+                start = Offset(left + width * 0.08f, roofY),
+                end = Offset(left + width * 0.42f, roofY),
+                strokeWidth = 2.6.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+            drawLine(
+                color = Color.White.copy(alpha = 0.88f),
+                start = Offset(left + width * 0.58f, roofY - 3.dp.toPx()),
+                end = Offset(left + width * 0.94f, roofY - 3.dp.toPx()),
+                strokeWidth = 2.6.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+            for (s in 0..7) {
+                val ph = ((idleTimeSec * 1.1f + s * 0.16f) % 1f)
+                val sx = left + width * ((s * 0.14f + 0.06f) % 0.92f)
+                val sy = top + ph * height
+                drawCircle(Color.White.copy(alpha = 0.80f), 1.6.dp.toPx(), Offset(sx, sy))
+            }
+        } else if (season == SeasonalTheme.SAKURA_FLOWER) {
+            drawCircle(Color(0xFFF8BBD0).copy(alpha = 0.85f), 8.dp.toPx(), Offset(left + width * 0.18f, roofY - 4.dp.toPx()))
+            drawCircle(Color(0xFFF48FB1).copy(alpha = 0.75f), 6.dp.toPx(), Offset(left + width * 0.25f, roofY - 7.dp.toPx()))
+        } else if (season == SeasonalTheme.SPOOKY_HALLOWEEN) {
+            val silhouetteX = left + width * 0.25f
+            val silhouetteY = roofY - 8.dp.toPx()
+            drawCircle(Color(0xFF1F1A2E), 3.6.dp.toPx(), Offset(silhouetteX, silhouetteY))
+            drawCircle(Color(0xFF1F1A2E), 2.5.dp.toPx(), Offset(silhouetteX, silhouetteY - 4.2.dp.toPx()))
+            drawCircle(Color(0xFFFFD54F), 0.7.dp.toPx(), Offset(silhouetteX - 0.9.dp.toPx(), silhouetteY - 4.5.dp.toPx()))
+            drawCircle(Color(0xFFFFD54F), 0.7.dp.toPx(), Offset(silhouetteX + 0.9.dp.toPx(), silhouetteY - 4.5.dp.toPx()))
+        }
         // Tiny warm glowing shoji window light on distant neighbor's house at night
         if (effectiveNight) {
             drawRect(
@@ -150,7 +188,8 @@ fun DrawScope.drawGhibliAtmosphereLayer(
     h: Float,
     floorTop: Float,
     idleTimeSec: Float,
-    collectedStickersCount: Int = 0
+    collectedStickersCount: Int = 0,
+    season: SeasonalTheme = SeasonalTheme.SPRING
 ) {
     val dpPx = 1.dp.toPx()
     val effectiveNight = isWindowNight || weather == WorldWeather.FULL_MOON
@@ -196,8 +235,10 @@ fun DrawScope.drawGhibliAtmosphereLayer(
         drawPath(moonBeam, color = Color(0xFFC5CAE9).copy(alpha = 0.15f))
     }
 
-    // 3. Drifting cherry-blossom sakura petals in Garden Sunroom & Outdoor Catio
-    if (room == HouseRoom.GARDEN_SUNROOM || room == HouseRoom.OUTDOOR_CATIO) {
+    // 3. Drifting seasonal cherry-blossom petals in Garden Sunroom & Outdoor Catio (during Spring & Sakura)
+    if ((room == HouseRoom.GARDEN_SUNROOM || room == HouseRoom.OUTDOOR_CATIO) &&
+        (season == SeasonalTheme.SPRING || season == SeasonalTheme.SAKURA_FLOWER)
+    ) {
         for (pIdx in 0..5) {
             val fallT = ((idleTimeSec * 0.18f + pIdx * 0.19f) % 1f)
             val px = w * (0.10f + ((pIdx * 0.18f + sin(idleTimeSec * 1.1f + pIdx) * 0.06f) % 0.82f))
