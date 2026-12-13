@@ -296,7 +296,7 @@ object SecretIds {
     const val CP_MOONLIT_CHANDELIER = "cp_moonlit_chandelier"
     const val CP_SAKURA_COURT_WALTZ = "cp_sakura_court_waltz"
 
-    // ===== OUTDOOR CATIO (19) =====
+    // ===== OUTDOOR CATIO (20) =====
     const val OC_SKYWAY_STROLLER = "oc_skyway_stroller"
     const val OC_WINTER_BARK_SCRATCHER = "oc_winter_bark_scratcher"
     const val OC_BREEZE_WHISKERS = "oc_breeze_whiskers"
@@ -316,6 +316,7 @@ object SecretIds {
     const val OC_VISITOR_FROM_STARS = "oc_visitor_from_stars"
     const val OC_CEDAR_NAP_BREEZE = "oc_cedar_nap_breeze"
     const val OC_STARDUST_LOOKOUT = "oc_stardust_lookout"
+    const val OC_SAKURA_SKYWAY = "oc_sakura_skyway"
 
     // ===== GLOBAL / CROSS-ROOM / PERSONALITY (15) =====
     const val GL_HELLO_MEOW = "gl_hello_meow"
@@ -1613,6 +1614,17 @@ object SecretCatalog {
             rewardAffection = 26,
             rewardCoins = 18
         ),
+        SecretDefinition(
+            id = SecretIds.OC_SAKURA_SKYWAY,
+            title = "Sakura Skyway Breeze",
+            emoji = "🌸",
+            description = "Strolled across the Outdoor Catio skyway pipe wearing the Yanaka Sakura Bow while warm sunlit petals drifted on the breeze.",
+            rarity = SecretRarity.UNCOMMON,
+            categories = setOf(SecretCategory.OUTFIT, SecretCategory.EXPLORATION, SecretCategory.SEASONAL),
+            area = SecretArea.OUTDOOR_CATIO,
+            rewardAffection = 20,
+            rewardCoins = 14
+        ),
 
         // =========================================================================
         // GLOBAL / CROSS-ROOM / PERSONALITY SECRETS (15)
@@ -2825,6 +2837,11 @@ object SecretEngine {
                                 (ctx.weather == WorldWeather.GENTLE_RAIN || ctx.weather == WorldWeather.FULL_MOON)
                             ) {
                                 tryUnlock(SecretIds.OC_PIRATE_OF_CATIO)
+                            }
+                            if (ctx.equippedAccessory == CatAccessory.SAKURA_RIBBON &&
+                                (ctx.weather == WorldWeather.SUNNY_BREEZE || ctx.weather == WorldWeather.GOLDEN_HOUR)
+                            ) {
+                                tryUnlock(SecretIds.OC_SAKURA_SKYWAY)
                             }
                         }
                         if (action == PetAction.JUMPING_AROUND) {
