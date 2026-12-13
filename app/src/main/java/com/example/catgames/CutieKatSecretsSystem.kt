@@ -248,6 +248,7 @@ object SecretIds {
     const val BR_CLOSET_CONQUEROR = "br_closet_conqueror"
     const val BR_DREAM_REALM_VISITOR = "br_dream_realm_visitor"
     const val BR_BEDTIME_MILK = "br_bedtime_milk"
+    const val BR_GOLDEN_QUILT_LOAF = "br_golden_quilt_loaf"
 
     // ===== GARDEN SUNROOM (22) =====
     const val GS_SUNBATHING_EXPERT = "gs_sunbathing_expert"
@@ -895,6 +896,17 @@ object SecretCatalog {
             area = SecretArea.BEDROOM,
             rewardAffection = 20,
             rewardCoins = 14
+        ),
+        SecretDefinition(
+            id = SecretIds.BR_GOLDEN_QUILT_LOAF,
+            title = "Golden Quilt Loaf",
+            emoji = "🍞",
+            description = "Tucked all four paws into a toasty kitty loaf on the Bedroom quilt as Yanaka's Golden Hour poured warm amber sunlight across the sheets.",
+            rarity = SecretRarity.RARE,
+            categories = setOf(SecretCategory.ROOM, SecretCategory.BEHAVIOUR, SecretCategory.SEASONAL),
+            area = SecretArea.BEDROOM,
+            rewardAffection = 24,
+            rewardCoins = 16
         ),
 
         // =========================================================================
@@ -2683,6 +2695,9 @@ object SecretEngine {
                         }
                         if (action == PetAction.FEED_MILK && ctx.isLampOn && ctx.isNightSky) {
                             tryUnlock(SecretIds.BR_BEDTIME_MILK)
+                        }
+                        if (action == PetAction.CAT_LOAF && ctx.weather == WorldWeather.GOLDEN_HOUR) {
+                            tryUnlock(SecretIds.BR_GOLDEN_QUILT_LOAF)
                         }
                     }
 
