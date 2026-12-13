@@ -295,6 +295,7 @@ object SecretIds {
     const val CP_TRUE_RULER = "cp_true_ruler"
     const val CP_MOONLIT_CHANDELIER = "cp_moonlit_chandelier"
     const val CP_SAKURA_COURT_WALTZ = "cp_sakura_court_waltz"
+    const val CP_MOONBEAM_EXPRESS = "cp_moonbeam_express"
 
     // ===== OUTDOOR CATIO (19) =====
     const val OC_SKYWAY_STROLLER = "oc_skyway_stroller"
@@ -1396,6 +1397,17 @@ object SecretCatalog {
             area = SecretArea.CAT_PALACE,
             rewardAffection = 34,
             rewardCoins = 22
+        ),
+        SecretDefinition(
+            id = SecretIds.CP_MOONBEAM_EXPRESS,
+            title = "Moonbeam Palace Express",
+            emoji = "🚃",
+            description = "Rode the royal cardboard train through the Grand Cat Palace beneath a starry night sky while wearing the Galaxy Purr Scarf!",
+            rarity = SecretRarity.RARE,
+            categories = setOf(SecretCategory.TOY, SecretCategory.OUTFIT, SecretCategory.ROOM),
+            area = SecretArea.CAT_PALACE,
+            rewardAffection = 26,
+            rewardCoins = 18
         ),
 
         // =========================================================================
@@ -2762,7 +2774,12 @@ object SecretEngine {
                     }
 
                     HouseRoom.ROYAL_CASTLE -> {
-                        if (action == PetAction.CARDBOARD_BOX) tryUnlock(SecretIds.CP_TUNNEL_TRAVELLER)
+                        if (action == PetAction.CARDBOARD_BOX) {
+                            tryUnlock(SecretIds.CP_TUNNEL_TRAVELLER)
+                            if (ctx.equippedAccessory == CatAccessory.STARLIGHT_SCARF && ctx.isNightSky) {
+                                tryUnlock(SecretIds.CP_MOONBEAM_EXPRESS)
+                            }
+                        }
                         if (action == PetAction.CLIMB_WALL || action == PetAction.JUMPING_AROUND) {
                             tryUnlock(SecretIds.CP_CASTLE_SCOUT)
                         }
