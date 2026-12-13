@@ -304,7 +304,7 @@ class LocalizationQaTest {
                 assertResolved("statusFilter($sf)", "filter.", strings.statusFilterLabel(sf))
             }
 
-            assertEquals(126, SecretCatalog.allSecrets.size)
+            assertEquals(127, SecretCatalog.allSecrets.size)
             SecretCatalog.allSecrets.forEach { secret ->
                 assertResolved("secretTitle(${secret.id})", "secret.", strings.secretTitle(secret))
                 assertResolved("secretDesc(${secret.id})", "secret.", strings.secretDescription(secret))
