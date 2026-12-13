@@ -296,7 +296,7 @@ object SecretIds {
     const val CP_MOONLIT_CHANDELIER = "cp_moonlit_chandelier"
     const val CP_SAKURA_COURT_WALTZ = "cp_sakura_court_waltz"
 
-    // ===== OUTDOOR CATIO (19) =====
+    // ===== OUTDOOR CATIO (20) =====
     const val OC_SKYWAY_STROLLER = "oc_skyway_stroller"
     const val OC_WINTER_BARK_SCRATCHER = "oc_winter_bark_scratcher"
     const val OC_BREEZE_WHISKERS = "oc_breeze_whiskers"
@@ -316,6 +316,7 @@ object SecretIds {
     const val OC_VISITOR_FROM_STARS = "oc_visitor_from_stars"
     const val OC_CEDAR_NAP_BREEZE = "oc_cedar_nap_breeze"
     const val OC_STARDUST_LOOKOUT = "oc_stardust_lookout"
+    const val OC_MOONLIT_YARN_POUNCE = "oc_moonlit_yarn_pounce"
 
     // ===== GLOBAL / CROSS-ROOM / PERSONALITY (15) =====
     const val GL_HELLO_MEOW = "gl_hello_meow"
@@ -1399,7 +1400,7 @@ object SecretCatalog {
         ),
 
         // =========================================================================
-        // OUTDOOR CATIO SECRETS (19): 5 Common, 5 Uncommon, 4 Rare, 2 Epic, 2 Legendary, 1 Mythical
+        // OUTDOOR CATIO SECRETS (20): 5 Common, 5 Uncommon, 5 Rare, 2 Epic, 2 Legendary, 1 Mythical
         // =========================================================================
         SecretDefinition(
             id = SecretIds.OC_SKYWAY_STROLLER,
@@ -1609,6 +1610,17 @@ object SecretCatalog {
             description = "Wore the Galaxy Purr Scarf on the Outdoor Catio under a starry night sky and shared a cozy 3-pet purr streak!",
             rarity = SecretRarity.RARE,
             categories = setOf(SecretCategory.OUTFIT, SecretCategory.PETTING, SecretCategory.ROOM),
+            area = SecretArea.OUTDOOR_CATIO,
+            rewardAffection = 26,
+            rewardCoins = 18
+        ),
+        SecretDefinition(
+            id = SecretIds.OC_MOONLIT_YARN_POUNCE,
+            title = "Moonlit Yarn Pounce",
+            emoji = "🧶",
+            description = "Batted the woolen yarn ball across the Outdoor Catio cedar deck beneath a luminous Full Moon while the solar lantern glowed nearby!",
+            rarity = SecretRarity.RARE,
+            categories = setOf(SecretCategory.TOY, SecretCategory.ROOM, SecretCategory.EVENT),
             area = SecretArea.OUTDOOR_CATIO,
             rewardAffection = 26,
             rewardCoins = 18
@@ -2872,6 +2884,12 @@ object SecretEngine {
                             ctx.weather == WorldWeather.SUNNY_BREEZE
                         ) {
                             tryUnlock(SecretIds.OC_CEDAR_NAP_BREEZE)
+                        }
+                        if (action == PetAction.CATCH_BALL &&
+                            ctx.weather == WorldWeather.FULL_MOON &&
+                            ctx.isLampOn
+                        ) {
+                            tryUnlock(SecretIds.OC_MOONLIT_YARN_POUNCE)
                         }
                     }
                 }
