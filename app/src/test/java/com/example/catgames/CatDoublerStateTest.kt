@@ -85,9 +85,9 @@ class CatDoublerStateTest {
         org.junit.Assert.assertTrue(PetAction.SLEEP_NAP.isCareAction)
         org.junit.Assert.assertFalse(PetAction.SLEEP_NAP.isTapBehavior)
         org.junit.Assert.assertTrue(PetAction.SLEEP_NAP in PetAction.careActions)
-        org.junit.Assert.assertEquals(36, PetAction.tapBehaviors.size)
+        org.junit.Assert.assertEquals(37, PetAction.tapBehaviors.size)
         org.junit.Assert.assertEquals(12, PetAction.specialReactions.size)
-        org.junit.Assert.assertEquals(53, PetAction.entries.size)
+        org.junit.Assert.assertEquals(54, PetAction.entries.size)
         org.junit.Assert.assertEquals(4, PetAction.entries.count { it.isLockedActivity })
         org.junit.Assert.assertTrue(PetAction.SHOWER_BREAK.isLockedActivity)
         org.junit.Assert.assertTrue(PetAction.FEED_FISH.isLockedActivity)
@@ -110,6 +110,9 @@ class CatDoublerStateTest {
             PetAction.SUDDEN_STRETCH, PetAction.BIG_YAWN, PetAction.TAIL_CHASE,
             PetAction.SIDE_FLOP, PetAction.EXCITED_HOP
         ).forEach { org.junit.Assert.assertTrue("$it should be a tap behavior", it in PetAction.tapBehaviors) }
+        org.junit.Assert.assertTrue(PetAction.CAT_LOAF in PetAction.tapBehaviors)
+        org.junit.Assert.assertFalse(PetAction.CAT_LOAF.isCareAction)
+        org.junit.Assert.assertFalse(PetAction.CAT_LOAF.isLockedActivity)
         listOf(
             PetAction.CIRCLE_SPIN, PetAction.FUNNY_SLEEP_POSE,
             PetAction.LEGENDARY_FLOAT_PURR, PetAction.LEGENDARY_VICTORY_DANCE, PetAction.LEGENDARY_ZEN_BLOSSOM
@@ -476,7 +479,7 @@ class CatDoublerStateTest {
             "SecretCatalog validation failed: ${validationErrors.joinToString("; ")}",
             validationErrors.isEmpty()
         )
-        org.junit.Assert.assertEquals(125, SecretCatalog.allSecrets.size)
+        org.junit.Assert.assertEquals(126, SecretCatalog.allSecrets.size)
         org.junit.Assert.assertEquals(6, SecretRarity.entries.size)
         org.junit.Assert.assertEquals(11, SecretCategory.entries.size)
         org.junit.Assert.assertTrue(SecretRarity.MYTHICAL.isPrismatic)
@@ -490,7 +493,7 @@ class CatDoublerStateTest {
             "Lamp Guardian", "Armchair Ambush", "Blanket Burrow", "Dust Bunny Hunter",
             "Midnight Movie Cat", "Invisible Audience", "Forgotten Toy Discovery", "Master Lounger",
             "Sofa Circuit", "Living Room Speedrun", "Phantom Pawprints", "Secret Nap Champion",
-            "King of the Living Room", "Hidden Compartment", "Ghost of the Sofa",
+            "King of the Living Room", "Hidden Compartment", "Ghost of the Sofa", "Rainy Lamp Cuddle",
             "Under the Bed", "Pillow Tester", "Curtain Peek", "Blanket Nest", "Moonlight Cat",
             "Wardrobe Wanderer", "Nightstand Investigator", "Dream Chaser", "Cozy Corner",
             "Sleepy Stretch", "Early Bird", "Midnight Patrol", "Dream Walker", "Bedtime Acrobat",
@@ -505,7 +508,7 @@ class CatDoublerStateTest {
             "Throne Tester", "Tunnel Traveller", "Castle Scout", "Royal Napper",
             "Secret Tunnel Route", "Palace Parade", "Tower Climber", "Hidden Alcove",
             "Royal Explorer", "Banner Watcher", "Castle Champion", "Royal Guard",
-            "Ancient Pawprint", "Heir to the Throne", "Palace Legend", "Crown of Cutie Kat",
+            "Ancient Pawprint", "Heir to the Throne", "Palace Legend", "Crown of Furrballs",
             "Royal Coronation", "True Ruler of the Palace", "Moonlit Chandelier", "Sakura Court Waltz",
             "Birdwatcher's Paradise", "Visitor from the Stars",
             "Cedar Breeze Napper", "Stardust Lookout",
@@ -526,16 +529,16 @@ class CatDoublerStateTest {
         // Progress math
         val summary = SecretCatalog.progressSummary(discovered)
         org.junit.Assert.assertEquals(2, summary.foundCount)
-        org.junit.Assert.assertEquals(125, summary.totalCount)
-        org.junit.Assert.assertEquals(123, summary.remainingCount)
+        org.junit.Assert.assertEquals(126, summary.totalCount)
+        org.junit.Assert.assertEquals(124, summary.remainingCount)
         org.junit.Assert.assertEquals(1, summary.discoveredByRarity[SecretRarity.COMMON])
         org.junit.Assert.assertEquals(1, summary.discoveredByRarity[SecretRarity.MYTHICAL])
         org.junit.Assert.assertEquals(0, summary.discoveredByRarity[SecretRarity.LEGENDARY])
 
-        // All view shows 2 discovered + 123 uniform undiscovered placeholders
+        // All view shows 2 discovered + 124 uniform undiscovered placeholders
         val allView = SecretCatalog.filterForJournal(discovered, records, SecretStatusFilter.ALL, null, null)
         org.junit.Assert.assertEquals(2, allView.discoveredSecrets.size)
-        org.junit.Assert.assertEquals(123, allView.undiscoveredPlaceholderCount)
+        org.junit.Assert.assertEquals(124, allView.undiscoveredPlaceholderCount)
         org.junit.Assert.assertFalse(allView.hiddenDueToSpoilerSafeFilter)
 
         // Filtering by Mythical MUST show ONLY discovered Mythical secrets and ZERO locked placeholders!
@@ -652,7 +655,7 @@ class CatDoublerStateTest {
             newlyUnlocked.forEach { discovered.add(it.id) }
         }
 
-        // ===== 1. LIVING ROOM (24) =====
+        // ===== 1. LIVING ROOM (25) =====
         repeat(60) { run(SecretEvent.RoomTickSecond(isNapping = true, isWatchingWindow = true), HouseRoom.LIVING_ROOM) }
         repeat(5) { run(SecretEvent.CatTvVisited, HouseRoom.LIVING_ROOM) }
         repeat(3) { run(SecretEvent.ActionTriggered(PetAction.WAIT_AND_POUNCE), HouseRoom.LIVING_ROOM) }
@@ -679,6 +682,7 @@ class CatDoublerStateTest {
         run(SecretEvent.ActionTriggered(PetAction.ROYAL_STRETCH), HouseRoom.LIVING_ROOM, acc = CatAccessory.KING_CROWN)
         run(SecretEvent.DecorTapped, HouseRoom.LIVING_ROOM, night = true, lampOn = false)
         run(SecretEvent.HidingSpotEntered(0, false), HouseRoom.LIVING_ROOM, night = true) // Ghost of the Sofa!
+        run(SecretEvent.Petted(isTailPet = false, isSleeping = false), HouseRoom.LIVING_ROOM, weather = WorldWeather.GENTLE_RAIN, lampOn = true, streak = 3) // Rainy Lamp Cuddle!
 
         // ===== 2. BEDROOM (22) =====
         run(SecretEvent.HidingSpotEntered(0, false), HouseRoom.SUNNY_BEDROOM)
@@ -734,7 +738,7 @@ class CatDoublerStateTest {
 
         // ===== 4. CAT PALACE (18) =====
         run(SecretEvent.DecorTapped, HouseRoom.ROYAL_CASTLE) // Throne Tester
-        run(SecretEvent.DecorTapped, HouseRoom.ROYAL_CASTLE) // Crown of Cutie Kat!
+        run(SecretEvent.DecorTapped, HouseRoom.ROYAL_CASTLE) // Crown of Furrballs!
         run(SecretEvent.ActionTriggered(PetAction.CARDBOARD_BOX), HouseRoom.ROYAL_CASTLE)
         repeat(3) { run(SecretEvent.ActionTriggered(PetAction.CLIMB_WALL), HouseRoom.ROYAL_CASTLE) }
         run(SecretEvent.ActionTriggered(PetAction.SLEEP_NAP), HouseRoom.ROYAL_CASTLE)

@@ -63,6 +63,27 @@
         android:strokeColor="#D96B10"
         android:strokeLineCap="round" />
 
+    <!-- Soft White Oval Muzzle -->
+    <path
+        android:fillColor="#FFF2DE"
+        android:fillAlpha="0.72"
+        android:pathData="M100,96.9 A37.3,18.8 0 1,0 100,134.5 A37.3,18.8 0 1,0 100,96.9" />
+    <path
+        android:fillColor="#FFFDF8"
+        android:pathData="M100,99.2 A32.4,16.5 0 1,0 100,132.2 A32.4,16.5 0 1,0 100,99.2" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillAlpha="0.65"
+        android:pathData="M88.3,104.2 A13.6,10.9 0 1,0 88.3,126 A13.6,10.9 0 1,0 88.3,104.2" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillAlpha="0.65"
+        android:pathData="M111.7,104.2 A13.6,10.9 0 1,0 111.7,126 A13.6,10.9 0 1,0 111.7,104.2" />
+    <path
+        android:fillColor="#5A3E28"
+        android:fillAlpha="0.22"
+        android:pathData="M77.9,110.6 A1.1,1.1 0 1,0 77.9,112.8 A1.1,1.1 0 1,0 77.9,110.6 M76.6,116.6 A1.1,1.1 0 1,0 76.6,118.8 A1.1,1.1 0 1,0 76.6,116.6 M122.1,110.6 A1.1,1.1 0 1,0 122.1,112.8 A1.1,1.1 0 1,0 122.1,110.6 M123.4,116.6 A1.1,1.1 0 1,0 123.4,118.8 A1.1,1.1 0 1,0 123.4,116.6" />
+
     <!-- Left Eye -->
     <path
         android:fillColor="#2D221B"
@@ -92,12 +113,12 @@
         android:strokeColor="#2D221B"
         android:strokeLineCap="round" />
 
-    <!-- Whiskers -->
+    <!-- Whiskers originating from white muzzle -->
     <path
         android:fillColor="#00000000"
-        android:pathData="M32,96 L64,100 M30,108 L64,106 M168,96 L136,100 M170,108 L136,106"
-        android:strokeWidth="2.8"
-        android:strokeColor="#5A3E28"
+        android:pathData="M32,96 L77.9,111.7 M30,108 L76.6,117.7 M168,96 L122.1,111.7 M170,108 L123.4,117.7"
+        android:strokeWidth="2.6"
+        android:strokeColor="#2D221B"
         android:strokeLineCap="round" />
 
     <!-- Front Paws -->

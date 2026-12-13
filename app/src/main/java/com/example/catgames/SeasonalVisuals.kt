@@ -285,11 +285,25 @@ fun DrawScope.drawCuteHalloweenBlackCat(
     drawPath(innerR, color = earPink.copy(alpha = 0.75f))
 
     // Round Ghibli head
+    val headLeft = headCx - headR * 1.06f
+    val headTop = headCy - headR * 0.92f
+    val headWidth = headR * 2.12f
+    val headHeight = headR * 1.84f
     drawOval(
         color = furDark,
-        topLeft = Offset(headCx - headR * 1.06f, headCy - headR * 0.92f),
-        size = Size(headR * 2.12f, headR * 1.84f)
+        topLeft = Offset(headLeft, headTop),
+        size = Size(headWidth, headHeight)
     )
+
+    // Soft white oval muzzle harmonizing with dark Halloween fur
+    val muzzleStyle = computeCatMuzzleStyle(furDark, isPureWhite = false)
+    val muzzleGeo = computeCatMuzzleGeometry(
+        headLeft = headLeft,
+        headTop = headTop,
+        headWidth = headWidth,
+        headHeight = headHeight
+    )
+    drawSoftWhiteCatMuzzle(muzzleStyle, muzzleGeo, isPureWhite = false)
 
     // Optional cute purple-and-gold felt witch hat
     if (wearingMiniWitchHat) {
@@ -347,22 +361,36 @@ fun DrawScope.drawCuteHalloweenBlackCat(
         }
     }
 
-    // Sweet nose, little `:3` smile & soft whiskers
-    drawCircle(earPink, radius = headR * 0.09f, center = Offset(headCx, headCy + headR * 0.22f))
-    val whiskerColor = Color(0xFFD6CEE6).copy(alpha = 0.72f)
-    for (row in -1..1) {
-        val wy = headCy + headR * (0.20f + row * 0.12f)
+    // Sweet nose, little `:3` smile & soft whiskers originating from the white muzzle
+    val noseY = headCy + headR * 0.24f
+    drawCircle(earPink, radius = headR * 0.09f, center = Offset(headCx, noseY))
+    val smilePath = Path().apply {
+        moveTo(headCx - headR * 0.16f, noseY + headR * 0.16f)
+        quadraticTo(headCx - headR * 0.08f, noseY + headR * 0.25f, headCx, noseY + headR * 0.11f)
+        quadraticTo(headCx + headR * 0.08f, noseY + headR * 0.25f, headCx + headR * 0.16f, noseY + headR * 0.16f)
+    }
+    drawPath(
+        path = smilePath,
+        color = Color(0xFF2D221B),
+        style = Stroke(width = (scalePx * 0.045f).coerceAtLeast(1.1f), cap = StrokeCap.Round)
+    )
+    val whiskerWidth = (scalePx * 0.036f).coerceAtLeast(1.0f)
+    listOf(
+        muzzleGeo.leftWhiskerOrigins[0] to Offset(headCx - headR * 1.18f, headCy + headR * 0.12f),
+        muzzleGeo.leftWhiskerOrigins[1] to Offset(headCx - headR * 1.20f, headCy + headR * 0.34f),
+        muzzleGeo.rightWhiskerOrigins[0] to Offset(headCx + headR * 1.18f, headCy + headR * 0.12f),
+        muzzleGeo.rightWhiskerOrigins[1] to Offset(headCx + headR * 1.20f, headCy + headR * 0.34f)
+    ).forEach { (origin, tip) ->
         drawLine(
-            whiskerColor,
-            Offset(headCx - headR * 0.52f, wy),
-            Offset(headCx - headR * 1.18f, wy + row * headR * 0.08f),
-            strokeWidth = 1.2f
-        )
-        drawLine(
-            whiskerColor,
-            Offset(headCx + headR * 0.52f, wy),
-            Offset(headCx + headR * 1.18f, wy + row * headR * 0.08f),
-            strokeWidth = 1.2f
+            brush = Brush.linearGradient(
+                colors = listOf(muzzleStyle.whiskerRootColor, muzzleStyle.whiskerTipColor),
+                start = origin,
+                end = tip
+            ),
+            start = origin,
+            end = tip,
+            strokeWidth = whiskerWidth,
+            cap = StrokeCap.Round
         )
     }
 }

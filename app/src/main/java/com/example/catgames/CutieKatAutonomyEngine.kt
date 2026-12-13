@@ -3,7 +3,7 @@ package com.example.catgames
 import kotlin.random.Random
 
 /**
- * Natural time-of-day phases influencing Cutie Kat's autonomous rhythms and mood tendencies.
+ * Natural time-of-day phases influencing Furrballs' autonomous rhythms and mood tendencies.
  */
 enum class TimeOfDayPhase(val label: String) {
     MORNING("Morning Breeze"),
@@ -22,7 +22,7 @@ enum class TimeOfDayPhase(val label: String) {
 }
 
 /**
- * Environmental events Cutie Kat naturally notices and reacts to like a living pet.
+ * Environmental events Furrballs naturally notices and reacts to like a living pet.
  */
 enum class EnvironmentalCue {
     LAMP_OFF,
@@ -65,7 +65,7 @@ data class BehaviourStep(
 )
 
 /**
- * Multi-step organic cat behaviour sequence (1 to 3 flowing steps) so Cutie Kat combines
+ * Multi-step organic cat behaviour sequence (1 to 3 flowing steps) so Furrballs combines
  * curiosity, hiding, grooming, hunting, and affection into hundreds of natural stories.
  */
 data class BehaviourSequence(
@@ -75,7 +75,7 @@ data class BehaviourSequence(
 )
 
 /**
- * Full snapshot of Cutie Kat's living world context used for unpredictable, non-repetitive decisions.
+ * Full snapshot of Furrballs' living world context used for unpredictable, non-repetitive decisions.
  */
 data class AutonomyContext(
     val room: HouseRoom,
@@ -100,7 +100,7 @@ data class AutonomyContext(
 }
 
 /**
- * Outcome of tapping Cutie Kat — context-sensitive, unpredictable, and capable of launching
+ * Outcome of tapping Furrballs — context-sensitive, unpredictable, and capable of launching
  * adorable single reactions or flowing multi-step behaviour sequences.
  */
 data class TapBehaviourDecision(
@@ -115,7 +115,7 @@ data class TapBehaviourDecision(
 )
 
 /**
- * Decision produced by the autonomous living-cat brain when Cutie Kat acts on her own.
+ * Decision produced by the autonomous living-cat brain when Furrballs acts on her own.
  */
 sealed interface AutonomyDecision {
     data class RunSequence(
@@ -134,7 +134,7 @@ sealed interface AutonomyDecision {
 }
 
 /**
- * Living Personality, Autonomy & Multi-Step Behaviour Chain Engine for Cutie Kat.
+ * Living Personality, Autonomy & Multi-Step Behaviour Chain Engine for Furrballs.
  *
  * Guarantees:
  * - Never commands locked care rituals (Shower/Milk/Fish/Toilet) autonomously.
@@ -200,7 +200,7 @@ object CutieKatAutonomyEngine {
                 PetAction.CARDBOARD_BOX, PetAction.CATCH_BALL, PetAction.WINDOW_GAZE,
                 PetAction.INVESTIGATE_FURNITURE, PetAction.LEAD_PLAYER,
                 PetAction.WANDER_EXPLORE, PetAction.PAW_AIR, PetAction.STARE_AT_NOTHING,
-                PetAction.PLAY_BOW, PetAction.SIT_AND_WATCH -> 1.70f
+                PetAction.PLAY_BOW, PetAction.SIT_AND_WATCH, PetAction.CAT_LOAF -> 1.70f
                 else -> 1.0f
             }
             HouseRoom.SUNNY_BEDROOM -> when (action) {
@@ -208,7 +208,7 @@ object CutieKatAutonomyEngine {
                 PetAction.LAP_NAP, PetAction.GALAXY_PURR, PetAction.GO_HIDE_BURST,
                 PetAction.PURR, PetAction.BELLY_RUB, PetAction.BIG_YAWN,
                 PetAction.SIDE_FLOP, PetAction.FUNNY_SLEEP_POSE, PetAction.SUDDEN_STRETCH,
-                PetAction.SIT_AND_WATCH -> 1.80f
+                PetAction.SIT_AND_WATCH, PetAction.CAT_LOAF -> 1.80f
                 PetAction.CHASE_SHADOW, PetAction.STARE_AT_NOTHING -> if (ctx.isNightAtmosphere) 1.90f else 1.0f
                 else -> 0.88f
             }
@@ -217,13 +217,15 @@ object CutieKatAutonomyEngine {
                 PetAction.INVESTIGATE_FURNITURE, PetAction.WAIT_AND_POUNCE,
                 PetAction.FEATHER_WAND, PetAction.ROLL, PetAction.PAW_AIR,
                 PetAction.EXCITED_HOP, PetAction.WANDER_EXPLORE, PetAction.LOOK_BEHIND -> 1.85f
+                PetAction.CAT_LOAF -> 1.50f
                 else -> 0.92f
             }
             HouseRoom.ROYAL_CASTLE -> when (action) {
                 PetAction.ROYAL_STRETCH, PetAction.INVESTIGATE_FURNITURE, PetAction.CLIMB_WALL,
                 PetAction.MEOW, PetAction.CARDBOARD_BOX, PetAction.GO_HIDE_BURST,
                 PetAction.LEAD_PLAYER, PetAction.WANDER_EXPLORE, PetAction.SIT_AND_WATCH,
-                PetAction.CIRCLE_SPIN, PetAction.SUDDEN_STRETCH, PetAction.LOOK_BEHIND -> 1.75f
+                PetAction.CIRCLE_SPIN, PetAction.SUDDEN_STRETCH, PetAction.LOOK_BEHIND,
+                PetAction.CAT_LOAF -> 1.75f
                 else -> 0.92f
             }
             HouseRoom.OUTDOOR_CATIO -> when (action) {
@@ -231,6 +233,7 @@ object CutieKatAutonomyEngine {
                 PetAction.WAIT_AND_POUNCE, PetAction.ULTRA_ZOOMIES, PetAction.SCRATCH_WALL,
                 PetAction.GO_HIDE_BURST, PetAction.CURIOUS_LOOK, PetAction.WANDER_EXPLORE,
                 PetAction.TAIL_CHASE, PetAction.EXCITED_HOP, PetAction.LOOK_BEHIND -> 1.90f
+                PetAction.CAT_LOAF -> 1.45f
                 else -> 0.88f
             }
         }
@@ -240,19 +243,20 @@ object CutieKatAutonomyEngine {
             CatMood.HAPPY -> when (action) {
                 PetAction.PURR, PetAction.ROLL, PetAction.BELLY_RUB, PetAction.RUB_WHISKERS,
                 PetAction.KNEADING, PetAction.CHASE_BUTTERFLY, PetAction.BRING_GIFT,
-                PetAction.LEAD_PLAYER, PetAction.JUMPING_AROUND -> 1.70f
+                PetAction.LEAD_PLAYER, PetAction.JUMPING_AROUND, PetAction.CAT_LOAF -> 1.70f
                 else -> 1.0f
             }
             CatMood.MISCHIEVOUS -> when (action) {
                 PetAction.GO_HIDE_BURST, PetAction.KNOCK_WATER_CUP, PetAction.CHASE_LASER,
                 PetAction.ULTRA_ZOOMIES, PetAction.WAIT_AND_POUNCE, PetAction.SCRATCH_WALL,
                 PetAction.CARDBOARD_BOX, PetAction.CHASE_SHADOW -> 1.85f
-                PetAction.SLEEP_NAP -> 0.45f
+                PetAction.SLEEP_NAP, PetAction.CAT_LOAF -> 0.45f
                 else -> 0.95f
             }
             CatMood.SLEEPY -> when (action) {
                 PetAction.SLEEP_NAP, PetAction.LAP_NAP, PetAction.GROOM_PAW, PetAction.PURR,
-                PetAction.KNEADING, PetAction.ROYAL_STRETCH, PetAction.WINDOW_GAZE -> 1.90f
+                PetAction.KNEADING, PetAction.ROYAL_STRETCH, PetAction.WINDOW_GAZE,
+                PetAction.CAT_LOAF -> 1.90f
                 PetAction.ULTRA_ZOOMIES, PetAction.JUMPING_AROUND -> 0.40f
                 else -> 0.85f
             }
@@ -264,7 +268,8 @@ object CutieKatAutonomyEngine {
             }
             CatMood.ROYAL -> when (action) {
                 PetAction.ROYAL_STRETCH, PetAction.GROOM_PAW, PetAction.MEOW, PetAction.PURR,
-                PetAction.LEAD_PLAYER, PetAction.BRING_GIFT, PetAction.MOONWALK -> 1.85f
+                PetAction.LEAD_PLAYER, PetAction.BRING_GIFT, PetAction.MOONWALK,
+                PetAction.CAT_LOAF -> 1.85f
                 else -> 0.90f
             }
         }
@@ -273,7 +278,8 @@ object CutieKatAutonomyEngine {
         w *= when (ctx.weather) {
             WorldWeather.GENTLE_RAIN -> when (action) {
                 PetAction.WATCH_RAIN, PetAction.WINDOW_GAZE, PetAction.SLEEP_NAP,
-                PetAction.GROOM_PAW, PetAction.LAP_NAP, PetAction.KNOCK_WATER_CUP -> 1.85f
+                PetAction.GROOM_PAW, PetAction.LAP_NAP, PetAction.KNOCK_WATER_CUP,
+                PetAction.CAT_LOAF -> 1.85f
                 PetAction.CHASE_BUTTERFLY -> 0.35f
                 else -> 1.0f
             }
@@ -285,12 +291,14 @@ object CutieKatAutonomyEngine {
             }
             WorldWeather.GOLDEN_HOUR -> when (action) {
                 PetAction.WINDOW_GAZE, PetAction.ROYAL_STRETCH, PetAction.GROOM_PAW,
-                PetAction.PURR, PetAction.ROLL, PetAction.BRING_GIFT -> 1.55f
+                PetAction.PURR, PetAction.ROLL, PetAction.BRING_GIFT,
+                PetAction.CAT_LOAF -> 1.55f
                 else -> 1.0f
             }
             WorldWeather.SUNNY_BREEZE -> when (action) {
                 PetAction.CHASE_BUTTERFLY, PetAction.JUMPING_AROUND, PetAction.CATCH_BALL,
-                PetAction.FEATHER_WAND, PetAction.CATIO_TUBE, PetAction.ROLL -> 1.50f
+                PetAction.FEATHER_WAND, PetAction.CATIO_TUBE, PetAction.ROLL,
+                PetAction.CAT_LOAF -> 1.50f
                 else -> 1.0f
             }
         }
@@ -303,17 +311,18 @@ object CutieKatAutonomyEngine {
                 else -> 1.0f
             }
             TimeOfDayPhase.AFTERNOON -> when (action) {
-                PetAction.GROOM_PAW, PetAction.SLEEP_NAP, PetAction.ROLL, PetAction.PURR -> 1.30f
+                PetAction.GROOM_PAW, PetAction.SLEEP_NAP, PetAction.ROLL, PetAction.PURR,
+                PetAction.CAT_LOAF -> 1.30f
                 else -> 1.0f
             }
             TimeOfDayPhase.EVENING -> when (action) {
                 PetAction.LEAD_PLAYER, PetAction.FEATHER_WAND, PetAction.CATCH_BALL,
-                PetAction.GO_HIDE_BURST -> 1.35f
+                PetAction.GO_HIDE_BURST, PetAction.CAT_LOAF -> 1.35f
                 else -> 1.0f
             }
             TimeOfDayPhase.NIGHT -> when (action) {
                 PetAction.CHASE_SHADOW, PetAction.GALAXY_PURR, PetAction.WAIT_AND_POUNCE,
-                PetAction.SLEEP_NAP, PetAction.ULTRA_ZOOMIES -> 1.40f
+                PetAction.SLEEP_NAP, PetAction.ULTRA_ZOOMIES, PetAction.CAT_LOAF -> 1.40f
                 else -> 1.0f
             }
         }
@@ -339,6 +348,7 @@ object CutieKatAutonomyEngine {
         random: Random = Random.Default
     ): CatTailPose {
         val pool = when {
+            action == PetAction.CAT_LOAF -> listOf(CatTailPose.WRAPPED)
             action == PetAction.SLEEP_NAP || action == PetAction.LAP_NAP || action == PetAction.FUNNY_SLEEP_POSE ->
                 listOf(CatTailPose.SLEEPING, CatTailPose.WRAPPED, CatTailPose.CURLED)
             action == PetAction.WAIT_AND_POUNCE || action == PetAction.CHASE_SHADOW ->
@@ -366,7 +376,7 @@ object CutieKatAutonomyEngine {
     }
 
     /**
-     * Picks one of the 8 feline [CatMovementPattern]s tailored to room & mood so Cutie Kat never moves identically.
+     * Picks one of the 8 feline [CatMovementPattern]s tailored to room & mood so Furrballs never moves identically.
      */
     fun pickMovementPattern(
         ctx: AutonomyContext,
@@ -522,7 +532,7 @@ object CutieKatAutonomyEngine {
 
     /**
      * Builds a rich library of signature multi-step behaviour chains tailored to [ctx], plus a
-     * dynamic procedural 2–3 step composer so Cutie Kat stays fresh over months of play.
+     * dynamic procedural 2–3 step composer so Furrballs stays fresh over months of play.
      */
     fun buildBehaviourSequence(
         ctx: AutonomyContext,
@@ -643,6 +653,23 @@ object CutieKatAutonomyEngine {
                     )
                 )
             }
+            // Freshly Baked Loaf
+            if (ctx.mood != CatMood.MISCHIEVOUS) {
+                add(
+                    BehaviourSequence(
+                        title = "Freshly Baked Loaf",
+                        steps = listOf(
+                            BehaviourStep(PetAction.KNEADING, "🍞 Kneading the rug just right..."),
+                            BehaviourStep(
+                                action = PetAction.CAT_LOAF,
+                                whisper = "🍞 Tucked all paws neatly underneath into an extra-fluffy kitty loaf!",
+                                tailPose = CatTailPose.WRAPPED,
+                                sitStyle = CatSitStyle.CAT_LOAF
+                            )
+                        )
+                    )
+                )
+            }
             // Gift Surprise Chain
             add(
                 BehaviourSequence(
@@ -733,6 +760,7 @@ object CutieKatAutonomyEngine {
         val closerPool = listOf(
             PetAction.PURR,
             PetAction.SIT_AND_WATCH,
+            PetAction.CAT_LOAF,
             PetAction.SUDDEN_STRETCH,
             PetAction.BIG_YAWN,
             PetAction.SIDE_FLOP,
@@ -781,7 +809,7 @@ object CutieKatAutonomyEngine {
     }
 
     /**
-     * Unpredictable, context-sensitive tap reaction when the player pets or taps Cutie Kat.
+     * Unpredictable, context-sensitive tap reaction when the player pets or taps Furrballs.
      * Supports single expressive moments, rare surprises, Hide & Seek invitations, and 2-step mini-chains!
      */
     fun decidePlayerTapReaction(
@@ -830,7 +858,7 @@ object CutieKatAutonomyEngine {
             )
         }
 
-        // 2. Occasionally (10% in Mischievous/Curious/Happy mood) Cutie Kat playfully initiates Hide & Seek!
+        // 2. Occasionally (10% in Mischievous/Curious/Happy mood) Furrballs playfully initiates Hide & Seek!
         if ((ctx.mood == CatMood.MISCHIEVOUS || ctx.mood == CatMood.CURIOUS) && random.nextFloat() < 0.10f) {
             return TapBehaviourDecision(
                 sequence = BehaviourSequence("Playful Hide & Seek!", emptyList()),
@@ -898,6 +926,7 @@ object CutieKatAutonomyEngine {
                     PetAction.PAW_AIR,
                     PetAction.STARE_AT_NOTHING,
                     PetAction.SIT_AND_WATCH,
+                    PetAction.CAT_LOAF,
                     PetAction.WANDER_EXPLORE,
                     PetAction.CHASE_BUTTERFLY,
                     PetAction.INVESTIGATE_FURNITURE,
@@ -951,7 +980,7 @@ object CutieKatAutonomyEngine {
     }
 
     /**
-     * Autonomous decision brain called periodically when Cutie Kat is free to do whatever she pleases!
+     * Autonomous decision brain called periodically when Furrballs is free to do whatever she pleases!
      */
     fun decideAutonomousAction(
         ctx: AutonomyContext,
@@ -1028,8 +1057,26 @@ object CutieKatAutonomyEngine {
             )
         }
 
-        // 5. 42% chance to run a flowing 2-to-3 step organic Behaviour Chain!
-        if (decisionRoll < 0.75f) {
+        // 4B. Dedicated autonomous Kitty Loaf (~13% when not just loafed)
+        if (decisionRoll < 0.46f && PetAction.CAT_LOAF !in ctx.recentActions.takeLast(2)) {
+            return AutonomyDecision.RunSequence(
+                sequence = BehaviourSequence(
+                    title = PetAction.CAT_LOAF.title,
+                    steps = listOf(
+                        BehaviourStep(
+                            action = PetAction.CAT_LOAF,
+                            whisper = whisperForAction(PetAction.CAT_LOAF, ctx),
+                            tailPose = CatTailPose.WRAPPED,
+                            sitStyle = CatSitStyle.CAT_LOAF
+                        )
+                    )
+                ),
+                suggestedMoodShift = maybeShiftMood(ctx, PetAction.CAT_LOAF, random)
+            )
+        }
+
+        // 5. 32% chance to run a flowing 2-to-3 step organic Behaviour Chain!
+        if (decisionRoll < 0.78f) {
             val seq = buildBehaviourSequence(ctx, random, allowThreeStep = true)
             return AutonomyDecision.RunSequence(
                 sequence = seq,
@@ -1176,7 +1223,7 @@ object CutieKatAutonomyEngine {
     }
 
     /**
-     * Occasionally shifts Cutie Kat's live mood organically based on what just happened.
+     * Occasionally shifts Furrballs' live mood organically based on what just happened.
      */
     fun maybeShiftMood(
         ctx: AutonomyContext,
@@ -1249,6 +1296,7 @@ object CutieKatAutonomyEngine {
         PetAction.PAW_AIR -> "✨ Batting playfully at dancing dust motes in mid-air!"
         PetAction.STARE_AT_NOTHING -> "😳 Staring intently at an empty corner... totally saw a greeble!"
         PetAction.SIT_AND_WATCH -> "🐱 Settled into a cozy kitty sit, peacefully watching the room..."
+        PetAction.CAT_LOAF -> "🍞 Tucked all four paws neatly underneath into an extra-fluffy kitty loaf..."
         PetAction.PLAY_BOW -> "🎀 Dropped into an adorable play bow with wagging puff tail!"
         PetAction.SUDDEN_STRETCH -> "🌟 Big sudden full-body yoga stretch!"
         PetAction.BIG_YAWN -> "🥱 Released a huge, squeaky adorable kitty yawn!"

@@ -498,8 +498,11 @@ fun PetModeScreen(
             ?: CutieKatAutonomyEngine.pickMovementPattern(ctxForStyle)
         activeTailPose = tailPoseOverride
             ?: CutieKatAutonomyEngine.selectTailPoseForContext(ctxForStyle.mood, resolvedAction)
-        activeSitStyle = sitStyleOverride
-            ?: CutieKatAutonomyEngine.pickSitStyle(ctxForStyle.mood)
+        activeSitStyle = when {
+            resolvedAction == PetAction.CAT_LOAF -> CatSitStyle.CAT_LOAF
+            sitStyleOverride != null -> sitStyleOverride
+            else -> CutieKatAutonomyEngine.pickSitStyle(ctxForStyle.mood)
+        }
 
         recentActions = (recentActions + resolvedAction).takeLast(8)
         dispatchSecretEvent(SecretEvent.ActionTriggered(resolvedAction), roomOverride = effectiveRoom)
@@ -815,7 +818,7 @@ fun PetModeScreen(
     }
 
     // Active Living Autonomous Cat Brain:
-    // Cutie Kat makes her own curious, playful, unpredictable decisions & multi-step chains even when idle!
+    // Furrballs makes her own curious, playful, unpredictable decisions & multi-step chains even when idle!
     LaunchedEffect(
         currentAction,
         pendingChainSteps.size,
@@ -1216,7 +1219,7 @@ fun PetModeScreen(
                             }
                             if (tappedIndex >= 0) {
                                 if (tappedIndex == hsState.spotIndex) {
-                                    // FOUND Cutie Kat! Burst out right from that hiding spot!
+                                    // FOUND Furrballs! Burst out right from that hiding spot!
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                     CatSoundEngine.playRewardCollect()
                                     latestOnEarnCoins(15)
@@ -1880,7 +1883,8 @@ fun PetModeScreen(
                 PetAction.CATCH_BALL,
                 PetAction.RUB_WHISKERS,
                 PetAction.BIG_YAWN,
-                PetAction.PLAY_BOW
+                PetAction.PLAY_BOW,
+                PetAction.CAT_LOAF
             )
         }
         val playButtonLabel = remember(strings) {
@@ -2135,7 +2139,7 @@ private fun DrawScope.drawHouseRoomInterior(
         HouseRoom.ROYAL_CASTLE -> drawRoyalPalaceEnvironment(room, w, h, floorTop, isLampOn, isWindowNight, isDecorActive, weather, idleTimeSec, season)
         HouseRoom.OUTDOOR_CATIO -> drawOutdoorCatioEnvironment(room, w, h, floorTop, isLampOn, isWindowNight, isDecorActive, idleTimeSec, weather, season)
     }
-    // Draw EVERY persistent room hiding object that is not currently occluding Cutie Kat in Layer 3
+    // Draw EVERY persistent room hiding object that is not currently occluding Furrballs in Layer 3
     val dpPx = 1.dp.toPx()
     val spotsCount = computeRoomHidingSpotsDp(room, w / dpPx, h / dpPx).size
     for (idx in 0 until spotsCount) {
@@ -2160,7 +2164,7 @@ private fun DrawScope.drawHouseRoomInterior(
 
 /**
  * Draws the persistent occluding hiding object (`spotIndex`) that ALREADY exists in each room.
- * Rendered behind the cat during normal play and in front of the cat while Cutie Kat physically
+ * Rendered behind the cat during normal play and in front of the cat while Furrballs physically
  * enters, conceals behind/inside, shakes, peeks from, and bursts out of it.
  */
 private fun DrawScope.drawRoomHidingObjectForeground(
@@ -2218,7 +2222,7 @@ private fun DrawScope.drawRoomHidingObjectForeground(
                 }
                 // Ceramic Matcha Teapot resting on right side of shelf
                 drawCircle(Color(0xFF7CB342).applyRoomLampTint(applyNightTint), radius = 5.5f * dpPx, center = Offset(left + objW - 14f * dpPx, top + upperH - 2f * dpPx))
-                // Lower Sliding Shoji Paper Cupboard (visibly slides slightly open when Cutie Kat peeks/hides inside!)
+                // Lower Sliding Shoji Paper Cupboard (visibly slides slightly open when Furrballs peeks/hides inside!)
                 val cupTop = top + upperH + 10f * dpPx
                 val cupH = (bottom - cupTop - 4f * dpPx).coerceAtLeast(24f * dpPx)
                 val slideOffset = disturbance * 5f * dpPx
@@ -2296,7 +2300,7 @@ private fun DrawScope.drawRoomHidingObjectForeground(
                 val cx = left + objW * 0.5f
                 drawRect(marble, Offset(cx - 12f * dpPx, top - 16f * dpPx), Size(24f * dpPx, objH + 16f * dpPx))
                 drawRoundRect(gold, Offset(cx - 18f * dpPx, bottom - 12f * dpPx), Size(36f * dpPx, 12f * dpPx), CornerRadius(4f * dpPx, 4f * dpPx))
-                // Sweeping plum-velvet curtain folds concealing Cutie Kat behind the column
+                // Sweeping plum-velvet curtain folds concealing Furrballs behind the column
                 val rustle = disturbance * sin(idleTimeSec * 9f) * 3f * dpPx
                 drawRoundRect(velvet, Offset(left + 2f * dpPx + rustle * 0.4f, top), Size(objW - 4f * dpPx, objH - 2f * dpPx), CornerRadius(14f * dpPx, 14f * dpPx))
                 drawRoundRect(velvetLight, Offset(left + objW * 0.22f + rustle * 0.3f, top + 4f * dpPx), Size(objW * 0.28f, objH - 10f * dpPx), CornerRadius(8f * dpPx, 8f * dpPx))
@@ -2346,7 +2350,7 @@ private fun DrawScope.drawRoomHidingObjectForeground(
                 // Rolled armrests
                 drawRoundRect(armColor, Offset(left - 2f * dpPx, top + objH * 0.28f), Size(16f * dpPx, objH * 0.66f), CornerRadius(8f * dpPx, 8f * dpPx))
                 drawRoundRect(armColor, Offset(left + objW - 14f * dpPx, top + objH * 0.28f), Size(16f * dpPx, objH * 0.66f), CornerRadius(8f * dpPx, 8f * dpPx))
-                // Throw pillows (wiggle slightly when Cutie Kat hides behind them!)
+                // Throw pillows (wiggle slightly when Furrballs hides behind them!)
                 val pillowJiggle = disturbance * sin(idleTimeSec * 8f) * 2f * dpPx
                 drawRoundRect(yellowPillow, Offset(left + 16f * dpPx, top + objH * 0.22f + pillowJiggle), Size(20f * dpPx, 20f * dpPx), CornerRadius(6f * dpPx, 6f * dpPx))
                 drawRoundRect(tealPillow, Offset(left + objW - 36f * dpPx, top + objH * 0.22f - pillowJiggle), Size(20f * dpPx, 20f * dpPx), CornerRadius(6f * dpPx, 6f * dpPx))
@@ -2354,7 +2358,7 @@ private fun DrawScope.drawRoomHidingObjectForeground(
 
             HouseRoom.SUNNY_BEDROOM -> {
                 // Persistent Patchwork Quilted Bedsheet always honoring the player's saved bedColor!
-                // (Bed headboard, mattress & fluffed pillows remain behind Cutie Kat so she dives right under the quilt!)
+                // (Bed headboard, mattress & fluffed pillows remain behind Furrballs so she dives right under the quilt!)
                 val quiltColor = bedColor.applyRoomLampTint(applyNightTint)
                 val quiltBorder = CatCustomizationCatalog.deriveBedBorderColor(bedColor).copy(alpha = 0.55f).applyRoomLampTint(applyNightTint)
                 val stitchColor = Color(0xFFFDFBF7).copy(alpha = 0.65f).applyRoomLampTint(applyNightTint)
@@ -2366,7 +2370,7 @@ private fun DrawScope.drawRoomHidingObjectForeground(
                 val quiltTop = top + objH * 0.14f - bulgeUp * 0.5f
                 val quiltH = (bottom - quiltTop - 2f * dpPx).coerceAtLeast(objH * 0.68f)
 
-                // Soft quilt dome mound when Cutie Kat is tucked underneath
+                // Soft quilt dome mound when Furrballs is tucked underneath
                 if (disturbance > 0.02f) {
                     drawOval(
                         color = quiltColor,
@@ -2477,7 +2481,7 @@ private fun DrawScope.drawRoomHidingObjectForeground(
                 val doorRight = left + objW * 0.92f
                 val doorTop = cabinTop + 14f * dpPx
 
-                // 1. Solid Left Hideaway Cabin Wall (completely conceals Cutie Kat inside!)
+                // 1. Solid Left Hideaway Cabin Wall (completely conceals Furrballs inside!)
                 drawRoundRect(
                     color = cedarWall,
                     topLeft = Offset(left, cabinTop),
@@ -2761,7 +2765,7 @@ private fun DrawScope.drawLivingRoomEnvironment(
     drawPath(shadePath, color = Color(0xFFE65100), style = Stroke(width = 3f))
 
     // 5. Oak Hardwood Plank Floor with staggered joints & braided oval rug with fringe
-    // (The persistent Plush Living Room Sofa is rendered by drawRoomHidingObjectForeground so Cutie Kat can hide behind it!)
+    // (The persistent Plush Living Room Sofa is rendered by drawRoomHidingObjectForeground so Furrballs can hide behind it!)
     drawRect(room.floorColor, Offset(0f, floorTop), Size(w, h - floorTop))
     val floorH = h - floorTop
     for (row in 1..4) {
@@ -2846,7 +2850,7 @@ private fun DrawScope.drawSunnyBedroomEnvironment(
     // (3. Hinoki Bedside Wardrobe + Washi Lamp & 4B. Patchwork Quilt are drawn by drawRoomHidingObjectForeground!)
 
     // 4. Cozy Bedroom Bed Back Layer: Carved Wooden Headboard, Mattress & Plump Fluffed Pillows
-    // (The persistent Linen Patchwork Quilt Blanket is drawn by drawRoomHidingObjectForeground so Cutie Kat dives right under it!)
+    // (The persistent Linen Patchwork Quilt Blanket is drawn by drawRoomHidingObjectForeground so Furrballs dives right under it!)
     val bedSpot = computeRoomHidingSpotDp(HouseRoom.SUNNY_BEDROOM, w / density, h / density)
     val bedLeft = bedSpot.objectLeftDp.dp.toPx()
     val bedW = bedSpot.objectWidthDp.dp.toPx()
@@ -3004,7 +3008,7 @@ private fun DrawScope.drawGardenSunroomEnvironment(
     // (3. Wicker Sunroom Bench & 4. Lush Potted Monstera Plant are rendered by drawRoomHidingObjectForeground!)
 
     // 4. Square Terracotta Patio Tile Floor with Mortar Grout Grid + Woven Bamboo Jute Mat
-    // (The persistent Lush Potted Monstera Plant is drawn by drawRoomHidingObjectForeground so Cutie Kat can hide behind its leaves!)
+    // (The persistent Lush Potted Monstera Plant is drawn by drawRoomHidingObjectForeground so Furrballs can hide behind its leaves!)
     drawRect(room.floorColor, Offset(0f, floorTop), Size(w, h - floorTop))
     val floorH = h - floorTop
     for (r in 1..4) {
@@ -3114,7 +3118,7 @@ private fun DrawScope.drawRoyalPalaceEnvironment(
     drawLine(Color(0xFFFFD54F), Offset(winLeft, winTop + winH * 0.55f), Offset(winLeft + winW, winTop + winH * 0.55f), strokeWidth = 4f)
 
     // 5. Checkered Marble Palace Floor + Royal Velvet Carpet Runner with Golden Corner Tassels
-    // (The persistent Royal Velvet Throne is drawn by drawRoomHidingObjectForeground so Cutie Kat can hide behind it!)
+    // (The persistent Royal Velvet Throne is drawn by drawRoomHidingObjectForeground so Furrballs can hide behind it!)
     drawRect(Color(0xFFFFD54F), Offset(0f, floorTop - 10f), Size(w, 10f))
     drawRect(room.floorColor, Offset(0f, floorTop), Size(w, h - floorTop))
     val floorH = h - floorTop
@@ -4681,7 +4685,7 @@ internal fun DrawScope.drawActivePropForegroundLayer(
         }
 
         PetAction.GO_HIDE_BURST -> {
-            // NO spawned cover objects or opacity hiding — the persistent room object itself conceals Cutie Kat!
+            // NO spawned cover objects or opacity hiding — the persistent room object itself conceals Furrballs!
             // Draw only light playful kinetic sparkles & dust puffs from the real hiding object as she springs out!
             if (p in 0.74f..0.88f) {
                 val spot = computeRoomHidingSpotDp(selectedRoom, w / dpPx, h / dpPx)

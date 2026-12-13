@@ -9,7 +9,7 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Rarity tiers for Cutie Kat's hidden secret discoveries.
+ * Rarity tiers for Furrballs' hidden secret discoveries.
  * - Common: Grey
  * - Uncommon: Green
  * - Rare: Blue
@@ -105,7 +105,7 @@ enum class SecretArea(val title: String) {
 }
 
 /**
- * Scalable data-driven definition for every secret in Cutie Kat.
+ * Scalable data-driven definition for every secret in Furrballs.
  * Supports multi-category tagging, optional Chain Secret prerequisites, and rich rewards.
  * Undiscovered secrets NEVER reveal any of these fields to the UI.
  */
@@ -194,7 +194,7 @@ data class SecretProgressSummary(
 )
 
 /**
- * Canonical IDs for all 117 secrets in Cutie Kat.
+ * Canonical IDs for all 117 secrets in Furrballs.
  */
 object SecretIds {
     // ===== LIVING ROOM (25) =====
@@ -337,7 +337,7 @@ object SecretIds {
 }
 
 /**
- * Authoritative scalable registry of all 117 secrets in Cutie Kat.
+ * Authoritative scalable registry of all 117 secrets in Furrballs.
  * Includes built-in integrity validation, spoiler-free progress calculation, and safe filtering.
  */
 object SecretCatalog {
@@ -864,7 +864,7 @@ object SecretCatalog {
             id = SecretIds.BR_CLOSET_CONQUEROR,
             title = "Closet Conqueror",
             emoji = "👒",
-            description = "Discovered Cutie Kat wearing a favorite outfit while hiding in the Hinoki Wardrobe!",
+            description = "Discovered Furrballs wearing a favorite outfit while hiding in the Hinoki Wardrobe!",
             rarity = SecretRarity.LEGENDARY,
             categories = setOf(SecretCategory.HIDE_AND_BURST, SecretCategory.OUTFIT),
             area = SecretArea.BEDROOM,
@@ -970,7 +970,7 @@ object SecretCatalog {
             id = SecretIds.GS_WATER_DROP_HUNTER,
             title = "Water Drop Hunter",
             emoji = "💧",
-            description = "Petted Cutie Kat during soft Kyoto rain as she joyfully chased droplets on the conservatory glass!",
+            description = "Petted Furrballs during soft Kyoto rain as she joyfully chased droplets on the conservatory glass!",
             rarity = SecretRarity.UNCOMMON,
             categories = setOf(SecretCategory.PETTING, SecretCategory.SEASONAL),
             area = SecretArea.GARDEN_SUNROOM,
@@ -1129,7 +1129,7 @@ object SecretCatalog {
             id = SecretIds.GS_GOLDEN_BUTTERFLY,
             title = "Golden Butterfly Encounter",
             emoji = "🦋",
-            description = "Encountered the legendary shimmering Golden Butterfly as it fluttered down to greet Cutie Kat!",
+            description = "Encountered the legendary shimmering Golden Butterfly as it fluttered down to greet Furrballs!",
             rarity = SecretRarity.LEGENDARY,
             categories = setOf(SecretCategory.EVENT, SecretCategory.SEASONAL),
             area = SecretArea.GARDEN_SUNROOM,
@@ -1280,7 +1280,7 @@ object SecretCatalog {
             id = SecretIds.CP_CASTLE_CHAMPION,
             title = "Castle Champion",
             emoji = "🏆",
-            description = "Tracked down Cutie Kat during a spirited Hide & Seek round inside the Cat Palace!",
+            description = "Tracked down Furrballs during a spirited Hide & Seek round inside the Cat Palace!",
             rarity = SecretRarity.RARE,
             categories = setOf(SecretCategory.HIDE_AND_BURST, SecretCategory.ROOM),
             area = SecretArea.CAT_PALACE,
@@ -1337,7 +1337,7 @@ object SecretCatalog {
         ),
         SecretDefinition(
             id = SecretIds.CP_CROWN_OF_CUTIE_KAT,
-            title = "Crown of Cutie Kat",
+            title = "Crown of Furrballs",
             emoji = "👑",
             description = "Honored the Royal Throne in the Grand Cat Palace to unlock & equip the gleaming King Cutie Crown!",
             rarity = SecretRarity.LEGENDARY,
@@ -1354,7 +1354,7 @@ object SecretCatalog {
             id = SecretIds.CP_ROYAL_CORONATION,
             title = "Royal Coronation",
             emoji = "🍽️",
-            description = "Celebrated the Crown of Cutie Kat with a royal milk or fish banquet in the Cat Palace!",
+            description = "Celebrated the Crown of Furrballs with a royal milk or fish banquet in the Cat Palace!",
             rarity = SecretRarity.LEGENDARY,
             categories = setOf(SecretCategory.FEEDING, SecretCategory.OUTFIT),
             area = SecretArea.CAT_PALACE,
@@ -1571,7 +1571,7 @@ object SecretCatalog {
             id = SecretIds.OC_PHANTOM_ROOFTOP_SEEKER,
             title = "Phantom Rooftop Seeker",
             emoji = "🌠",
-            description = "As Catio Hide Master, spotted Cutie Kat in a nighttime Outdoor Catio Hide & Seek!",
+            description = "As Catio Hide Master, spotted Furrballs in a nighttime Outdoor Catio Hide & Seek!",
             rarity = SecretRarity.LEGENDARY,
             categories = setOf(SecretCategory.HIDE_AND_BURST, SecretCategory.EVENT),
             area = SecretArea.OUTDOOR_CATIO,
@@ -1583,7 +1583,7 @@ object SecretCatalog {
             id = SecretIds.OC_VISITOR_FROM_STARS,
             title = "Visitor from the Stars",
             emoji = "🛸",
-            description = "Witnessed a once-in-a-blue-moon glowing celestial visitor descend into the Outdoor Catio while Cutie Kat gazed in wonder!",
+            description = "Witnessed a once-in-a-blue-moon glowing celestial visitor descend into the Outdoor Catio while Furrballs gazed in wonder!",
             rarity = SecretRarity.MYTHICAL,
             categories = setOf(SecretCategory.EVENT, SecretCategory.EASTER_EGG, SecretCategory.EXPLORATION),
             area = SecretArea.OUTDOOR_CATIO,
@@ -1622,7 +1622,7 @@ object SecretCatalog {
             id = SecretIds.GL_HELLO_MEOW,
             title = "Hello, Meow!",
             emoji = "🎵",
-            description = "Shared a cheerful musical meow conversation with Cutie Kat.",
+            description = "Shared a cheerful musical meow conversation with Furrballs.",
             rarity = SecretRarity.COMMON,
             categories = setOf(SecretCategory.BEHAVIOUR),
             area = SecretArea.GLOBAL,
@@ -1644,7 +1644,7 @@ object SecretCatalog {
             id = SecretIds.GL_LAP_NAPPER,
             title = "Lap Napper",
             emoji = "❤️",
-            description = "Cutie Kat curled up warmly for an affectionate lap nap cuddle.",
+            description = "Furrballs curled up warmly for an affectionate lap nap cuddle.",
             rarity = SecretRarity.COMMON,
             categories = setOf(SecretCategory.PETTING, SecretCategory.BEHAVIOUR),
             area = SecretArea.GLOBAL,
@@ -1657,7 +1657,7 @@ object SecretCatalog {
             id = SecretIds.GL_HEARTFELT_GIFT,
             title = "Heartfelt Gift",
             emoji = "🌸",
-            description = "Cutie Kat trotted up proudly carrying a hand-picked sakura gift just for you.",
+            description = "Furrballs trotted up proudly carrying a hand-picked sakura gift just for you.",
             rarity = SecretRarity.COMMON,
             categories = setOf(SecretCategory.EVENT, SecretCategory.SEASONAL),
             area = SecretArea.GLOBAL,
@@ -1681,7 +1681,7 @@ object SecretCatalog {
             id = SecretIds.GL_HEARTS_TRUE_NAME,
             title = "Heart's True Name",
             emoji = "💌",
-            description = "Taught Cutie Kat a personal nickname she will lovingly remember.",
+            description = "Taught Furrballs a personal nickname she will lovingly remember.",
             rarity = SecretRarity.UNCOMMON,
             categories = setOf(SecretCategory.PETTING, SecretCategory.EASTER_EGG),
             area = SecretArea.GLOBAL,
@@ -1692,7 +1692,7 @@ object SecretCatalog {
             id = SecretIds.GL_CHERISHED_FAVORITE,
             title = "Cherished Favorite",
             emoji = "🧸",
-            description = "Played enough with one toy for Cutie Kat to remember it as her all-time favorite!",
+            description = "Played enough with one toy for Furrballs to remember it as her all-time favorite!",
             rarity = SecretRarity.UNCOMMON,
             categories = setOf(SecretCategory.TOY, SecretCategory.BEHAVIOUR),
             area = SecretArea.GLOBAL,
@@ -1703,7 +1703,7 @@ object SecretCatalog {
             id = SecretIds.GL_HIDE_SEEK_PRO,
             title = "Hide & Seek Pro",
             emoji = "🔍",
-            description = "Spotted Cutie Kat concealed in a real room hiding place and sparked a joyful burst!",
+            description = "Spotted Furrballs concealed in a real room hiding place and sparked a joyful burst!",
             rarity = SecretRarity.RARE,
             categories = setOf(SecretCategory.HIDE_AND_BURST, SecretCategory.EXPLORATION),
             area = SecretArea.GLOBAL,
@@ -1716,7 +1716,7 @@ object SecretCatalog {
             id = SecretIds.GL_GOURMET_KITTY,
             title = "Gourmet Kitty",
             emoji = "🐟",
-            description = "Delighted Cutie Kat with both creamy warm milk and freshly served fish!",
+            description = "Delighted Furrballs with both creamy warm milk and freshly served fish!",
             rarity = SecretRarity.RARE,
             categories = setOf(SecretCategory.FEEDING),
             area = SecretArea.GLOBAL,
@@ -1727,7 +1727,7 @@ object SecretCatalog {
             id = SecretIds.GL_TAIL_MOONWALK,
             title = "Moonwalk Maestro",
             emoji = "🕺",
-            description = "Petted Cutie Kat's tail ten times in the Living Room to unveil a silky moonwalk!",
+            description = "Petted Furrballs' tail ten times in the Living Room to unveil a silky moonwalk!",
             rarity = SecretRarity.EPIC,
             categories = setOf(SecretCategory.PETTING, SecretCategory.EASTER_EGG),
             area = SecretArea.GLOBAL,
@@ -2057,7 +2057,7 @@ object SecretCatalog {
 }
 
 /**
- * Persistent & session progress counters powering Cutie Kat's 117 legitimate secret triggers.
+ * Persistent & session progress counters powering Furrballs' 117 legitimate secret triggers.
  */
 data class SecretTrackerState(
     val livingRoomSofaNapSec: Int = 0,
@@ -2419,11 +2419,6 @@ object SecretEngine {
             is SecretEvent.HideAndSeekFound -> {
                 tryUnlock(SecretIds.GL_HIDE_SEEK_PRO)
                 when (ctx.room) {
-                    HouseRoom.LIVING_ROOM -> {
-                        if (ctx.isLampOn && ctx.weather == WorldWeather.GENTLE_RAIN && ctx.petStreak >= 3) {
-                            tryUnlock(SecretIds.LR_RAINY_LAMP_CUDDLE)
-                        }
-                    }
                     HouseRoom.SUNNY_BEDROOM -> {
                         if (event.spotIndex == 1 && ctx.equippedAccessory != CatAccessory.NONE) {
                             tryUnlock(SecretIds.BR_CLOSET_CONQUEROR)
@@ -2519,7 +2514,6 @@ object SecretEngine {
                             }
                         }
                     }
-                    else -> Unit
                 }
             }
 

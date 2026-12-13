@@ -238,4 +238,185 @@ class PolishAndLayoutTest {
         assertTrue("Ink on white contrast >= 10.0", contrastRatio(CatBrownText, GhibliWashi) >= 10.0)
         assertTrue("Ink on CatCream contrast >= 10.0", contrastRatio(CatBrownText, CatCream) >= 10.0)
     }
+
+    @Test
+    fun whiteMuzzleSystem_producesHarmoniousStyleAndAlignedWhiskersForAllCatsAndPoses() {
+        fun relLuminance(c: Color): Float =
+            0.2126f * c.red + 0.7152f * c.green + 0.0722f * c.blue
+
+        fun saturation(c: Color): Float {
+            val maxC = maxOf(c.red, c.green, c.blue)
+            val minC = minOf(c.red, c.green, c.blue)
+            return if (maxC < 1e-5f) 0f else (maxC - minC) / maxC
+        }
+
+        // Verify all 7 cat profiles and all 11 coat colors receive a clean, harmonious white muzzle
+        val colorsToVerify = (CatCustomizationCatalog.catProfiles.map { it.defaultPrimary } +
+            CatCustomizationCatalog.primaryCatColors.map { it.color }).distinct()
+
+        colorsToVerify.forEach { primary ->
+            val resolvedHead = CatCustomizationCatalog.resolveHeadColorForCatType(primary)
+            val isPureWhite = primary.red > 0.96f && primary.green > 0.96f && primary.blue > 0.96f
+            val style = computeCatMuzzleStyle(resolvedHead, isPureWhite)
+            val coreLum = relLuminance(style.coreWhiteColor)
+            val coreSat = saturation(style.coreWhiteColor)
+
+            assertTrue("Muzzle core must remain soft white (lum=$coreLum)", coreLum >= 0.84f)
+            assertTrue("Muzzle core must remain low saturation white (sat=$coreSat)", coreSat <= 0.12f)
+
+            val headLum = relLuminance(resolvedHead)
+            if (headLum < 0.28f) {
+                // Dark coats (Oreo, Chocolate Cocoa) soften white slightly so it isn't harsh or glaring
+                assertTrue("Dark fur muzzle must be softly toned (lum=$coreLum)", coreLum < 0.985f)
+            }
+            if (isPureWhite) {
+                assertTrue(
+                    "Pure white coats (Lucy) must have visible soft chin shading",
+                    style.chinShadeColor != Color.White
+                )
+            }
+        }
+
+        // Verify muzzle geometry fits inside every face shape and anchors all whiskers inside the muzzle oval
+        val faceShapes = listOf(
+            listOf(38f, 42f, 124f, 94f, 0f),   // Standard articulated cat face
+            listOf(38f, 42f, 124f, 94f, 1f),   // Loafing articulated cat face
+            listOf(40f, 45f, 120f, 93f, 0f),   // Classic Doubler icon face
+            listOf(50f, 52f, 84f, 74f, 0f)     // Halloween companion cat face
+        )
+        faceShapes.forEach { shape ->
+            val hLeft = shape[0]
+            val hTop = shape[1]
+            val hW = shape[2]
+            val hH = shape[3]
+            val loaf = shape[4] > 0.5f
+            val geo = computeCatMuzzleGeometry(hLeft, hTop, hW, hH, isLoafing = loaf)
+
+            assertTrue("Muzzle left must sit inside head", geo.ovalLeft > hLeft)
+            assertTrue("Muzzle right must sit inside head", geo.ovalLeft + geo.ovalWidth < hLeft + hW)
+            assertTrue("Muzzle top must sit inside head", geo.ovalTop > hTop)
+            assertTrue("Muzzle bottom must sit inside head", geo.ovalTop + geo.ovalHeight <= hTop + hH)
+
+            val rx = geo.ovalWidth * 0.5f
+            val ry = geo.ovalHeight * 0.5f
+            val cx = geo.ovalLeft + rx
+            val cy = geo.ovalTop + ry
+            (geo.leftWhiskerOrigins + geo.rightWhiskerOrigins).forEach { pt ->
+                val dx = (pt.x - cx) / rx
+                val dy = (pt.y - cy) / ry
+                assertTrue(
+                    "Whisker origin $pt must originate inside white muzzle ellipse ($cx,$cy rx=$rx ry=$ry)",
+                    dx * dx + dy * dy < 1.0f
+                )
+            }
+        }
+    }
+
+    @Test
+    fun loafActivity_maintainsLoafSilhouetteTuckedPawsSubtleAnimationsAutonomyAndNonOverlap() {
+        val tailSet = mutableSetOf<Int>()
+        val squashYSet = mutableSetOf<Int>()
+        val blinkPeaks = mutableListOf<Float>()
+        val headTiltSet = mutableSetOf<Int>()
+        val earTwitchSet = mutableSetOf<Int>()
+
+        HouseRoom.entries.forEach { room ->
+            deviceStageProfiles.forEach { (w, h) ->
+                for (step in 0..20) {
+                    val p = step / 20f
+                    val pose = computeRealisticCatPose(
+                        action = PetAction.CAT_LOAF,
+                        progress = p,
+                        idleTimeSec = step * 0.35f,
+                        stageWidthDp = w,
+                        stageHeightDp = h,
+                        selectedRoom = room,
+                        hideVariantIndex = room.ordinal
+                    )
+                    assertEquals("CAT_LOAF must stay in CAT_LOAF silhouette at p=$p", CatSitStyle.CAT_LOAF, pose.sitStyle)
+                    assertEquals("CAT_LOAF must wrap tail at p=$p", CatTailPose.WRAPPED, pose.tailPose)
+                    assertEquals(0f, pose.frontLeftPawLift, 0.0001f)
+                    assertEquals(0f, pose.frontRightPawLift, 0.0001f)
+                    assertEquals(0f, pose.frontLeftLegDeg, 0.0001f)
+                    assertEquals(0f, pose.frontRightLegDeg, 0.0001f)
+                    assertEquals(0f, pose.backLeftLegDeg, 0.0001f)
+                    assertEquals(0f, pose.backRightLegDeg, 0.0001f)
+                    assertEquals(1f, pose.scaleX, 0.0001f)
+                    assertEquals(1f, pose.scaleY, 0.0001f)
+                    assertFalse(pose.offsetXDp.isNaN())
+                    assertFalse(pose.offsetYDp.isNaN())
+                    assertTrue("CAT_LOAF X bounded in stage $w", kotlin.math.abs(pose.offsetXDp) <= w * 0.5f)
+                    assertTrue("CAT_LOAF squashX bounded", pose.squashX in 0.85f..1.15f)
+                    assertTrue("CAT_LOAF squashY bounded", pose.squashY in 0.85f..1.15f)
+
+                    val tailPts = computeTailCurvePoints(pose, -pose.spineArch * 18f, pose.bodyStretch * 22f)
+                    listOf(tailPts.c1, tailPts.c2, tailPts.tip).forEach { pt ->
+                        assertTrue("Loaf tail X inside safe canvas", pt.x in 16f..184f)
+                        assertTrue("Loaf tail Y inside safe canvas", pt.y in 16f..184f)
+                    }
+
+                    if (room == HouseRoom.LIVING_ROOM && w == 412f) {
+                        tailSet.add((pose.tailPhase * 10f).toInt())
+                        squashYSet.add((pose.squashY * 1000f).toInt())
+                        blinkPeaks.add(pose.slowBlinkAmount)
+                        headTiltSet.add((pose.headTiltDeg * 10f).toInt())
+                        earTwitchSet.add((pose.earTwitchDeg * 10f).toInt())
+                    }
+                }
+            }
+        }
+
+        // Verify subtle breathing, blinking, ear twitches, head tilts & tail motion occur during loafing
+        assertTrue("Breathing should gently modulate loaf squashY", squashYSet.size >= 4)
+        assertTrue("Blinking should peak smoothly during loafing", blinkPeaks.max() > 0.7f)
+        assertTrue("Eyes should stay open between blinks while loafing", blinkPeaks.min() < 0.05f)
+        assertTrue("Head should move gently during loafing", headTiltSet.size >= 4)
+        assertTrue("Ears should subtly twitch during loafing", earTwitchSet.size >= 3)
+        assertTrue("Tail should subtly shift during loafing", tailSet.size >= 4)
+
+        // Verify wider grounded shadow for loaf vs standard sit
+        val loafPose = computeRealisticCatPose(PetAction.CAT_LOAF, 0.5f, 0f, 412f, 620f)
+        val sitPose = CatArticulationPose(sitStyle = CatSitStyle.STANDARD_SIT)
+        val loafShadow = computeCatShadowGeometry(loafPose)
+        val sitShadow = computeCatShadowGeometry(sitPose)
+        assertEquals(0f, loafShadow.rotationDeg, 0.0001f)
+        assertTrue("Loaf shadow should be wider than standard sit", loafShadow.width > sitShadow.width)
+
+        // Verify autonomy supports Kitty Loaf across all 5 rooms and picks it autonomously
+        var autonomousLoafCount = 0
+        HouseRoom.entries.forEach { room ->
+            val ctx = AutonomyContext(
+                room = room,
+                mood = CatMood.SLEEPY,
+                weather = WorldWeather.GENTLE_RAIN,
+                isWindowNight = false,
+                isLampOn = true,
+                hourOfDay = 15
+            )
+            assertTrue(
+                "CAT_LOAF weight must be > 0 in $room",
+                CutieKatAutonomyEngine.computeActionWeight(PetAction.CAT_LOAF, ctx) > 0f
+            )
+            for (seed in 1..40) {
+                val dec = CutieKatAutonomyEngine.decideAutonomousAction(ctx, kotlin.random.Random(seed + room.ordinal * 100))
+                if (dec is AutonomyDecision.RunSequence &&
+                    dec.sequence.steps.any { it.action == PetAction.CAT_LOAF }
+                ) {
+                    autonomousLoafCount++
+                }
+            }
+        }
+        assertTrue("Autonomy should naturally choose Kitty Loaf across rooms", autonomousLoafCount >= 5)
+
+        // Verify strict single-action lock prevents overlap while loafing
+        val lock = CatActionLock()
+        val loafToken = lock.tryStart(PetAction.CAT_LOAF.name, PetAction.CAT_LOAF.busyLabel, isAutonomous = true)
+        assertTrue(loafToken != null && lock.isBusy)
+        assertEquals("Loafing", lock.active?.busyLabel)
+        assertEquals(null, lock.tryStart(PetAction.FEED_FISH.name, PetAction.FEED_FISH.busyLabel, isAutonomous = false))
+        assertEquals(null, lock.tryStart(PetAction.SLEEP_NAP.name, PetAction.SLEEP_NAP.busyLabel, isAutonomous = false))
+        assertEquals(null, lock.tryStart("HIDE_AND_SEEK", "Hiding", isAutonomous = true))
+        assertTrue(lock.complete(loafToken!!))
+        assertFalse(lock.isBusy)
+    }
 }

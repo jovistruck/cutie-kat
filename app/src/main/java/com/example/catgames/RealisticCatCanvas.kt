@@ -56,7 +56,7 @@ enum class CatSitStyle {
 }
 
 /**
- * 8 distinct feline movement patterns so Cutie Kat never moves the exact same way twice.
+ * 8 distinct feline movement patterns so Furrballs never moves the exact same way twice.
  */
 enum class CatMovementPattern(val label: String) {
     SLOW_WANDER("Slow Wandering"),
@@ -376,7 +376,7 @@ fun computeCatioLayoutDp(stageWidthDp: Float, stageHeightDp: Float): CatioLayout
 }
 
 /**
- * Exact persistent hiding-object layout (in Dp) shared between the room renderer and Cutie Kat's
+ * Exact persistent hiding-object layout (in Dp) shared between the room renderer and Furrballs'
  * [PetAction.GO_HIDE_BURST] choreography so the cat visibly enters, conceals behind/inside, shakes,
  * peeks from, and bursts out of objects that ALREADY exist in the room (zero spawned covers or fading).
  */
@@ -397,7 +397,7 @@ data class RoomHidingSpotDp(
 )
 
 /**
- * Returns ALL persistent physical hiding objects that already exist in [room], so Cutie Kat can
+ * Returns ALL persistent physical hiding objects that already exist in [room], so Furrballs can
  * choose different hiding places and Hide-and-Seek offers genuine multi-spot discovery in every room.
  */
 fun computeRoomHidingSpotsDp(
@@ -764,7 +764,8 @@ fun computeCatShadowGeometry(pose: CatArticulationPose): CatShadowGeometry {
     val liftFactor = (1f - liftHeightDp / 190f).coerceIn(0.48f, 1f)
     val stretchW = (pose.bodyStretch * 22f).coerceIn(-8f, 16f)
     val squashW = (pose.squashX - 1f) * 26f
-    val width = ((92f + stretchW + squashW) * liftFactor).coerceIn(50f, 128f)
+    val loafWidthBonus = if (pose.sitStyle == CatSitStyle.CAT_LOAF) 18f else 0f
+    val width = ((92f + stretchW + squashW + loafWidthBonus) * liftFactor).coerceIn(50f, 140f)
     val height = (14f * liftFactor).coerceIn(7f, 16f)
     val left = 100f - width * 0.5f
     val top = 171f - height * 0.1f
@@ -835,7 +836,7 @@ fun computeHideAndSeekCatPose(
 }
 
 /**
- * True while Cutie Kat is physically behind/inside the room's persistent hiding object during
+ * True while Furrballs is physically behind/inside the room's persistent hiding object during
  * [PetAction.GO_HIDE_BURST] or active Hide-and-Seek.
  */
 fun isCatBehindRoomHidingObject(action: PetAction?, progress: Float): Boolean {
@@ -853,7 +854,7 @@ fun isCatBehindHideAndSeekSpot(phase: HideAndSeekPhase, phaseProgress: Float): B
 
 /**
  * Physical shake displacement (in Dp) applied to the room's persistent hiding object during
- * burst anticipation right before Cutie Kat springs out.
+ * burst anticipation right before Furrballs springs out.
  */
 fun computeHidingObjectShakeDp(action: PetAction?, progress: Float): Float {
     if (action != PetAction.GO_HIDE_BURST) return 0f
@@ -865,7 +866,7 @@ fun computeHidingObjectShakeDp(action: PetAction?, progress: Float): Float {
 
 /**
  * 0f..1f physical disturbance factor for soft room furnishings (quilt lump, Monstera frond rustle,
- * sofa cushion shift) while Cutie Kat is tucked inside/behind them.
+ * sofa cushion shift) while Furrballs is tucked inside/behind them.
  */
 fun computeHidingObjectDisturbance(action: PetAction?, progress: Float): Float {
     if (action != PetAction.GO_HIDE_BURST) return 0f
@@ -894,6 +895,27 @@ private fun easeCatOutBack(t: Float): Float {
     val c3 = c1 + 1f
     val x = c - 1f
     return 1f + c3 * x * x * x + c1 * x * x
+}
+
+/**
+ * Computes cozy, bounded horizontal loafing spots tailored to each room so the cat settles
+ * naturally into sunlit rugs, beds, mats, carpets, and outdoor cedar decking across all screen sizes.
+ */
+fun computeLoafSpotOffsetXDp(
+    room: HouseRoom,
+    stageWidthDp: Float,
+    variantIndex: Int = 0
+): Float {
+    val safeSpan = (stageWidthDp * 0.24f).coerceIn(18f, 96f)
+    val slot = ((variantIndex % 3) + 3) % 3
+    val factor = when (room) {
+        HouseRoom.LIVING_ROOM -> when (slot) { 0 -> -0.35f; 1 -> 0.12f; else -> 0.45f }
+        HouseRoom.SUNNY_BEDROOM -> when (slot) { 0 -> -0.45f; 1 -> 0.05f; else -> 0.35f }
+        HouseRoom.GARDEN_SUNROOM -> when (slot) { 0 -> -0.40f; 1 -> 0.0f; else -> 0.38f }
+        HouseRoom.ROYAL_CASTLE -> when (slot) { 0 -> -0.30f; 1 -> 0.0f; else -> 0.36f }
+        HouseRoom.OUTDOOR_CATIO -> when (slot) { 0 -> -0.42f; 1 -> 0.0f; else -> 0.42f }
+    }
+    return safeSpan * factor
 }
 
 /**
@@ -2557,7 +2579,7 @@ fun computeRealisticCatPose(
         }
 
         PetAction.WANDER_EXPLORE -> {
-            // 8 distinct natural movement patterns so Cutie Kat never moves identically!
+            // 8 distinct natural movement patterns so Furrballs never moves identically!
             val spanX = (stageWidthDp * 0.25f).coerceIn(48f, 88f)
             val dirSign = if (hideVariantIndex % 2 == 0) 1f else -1f
             when (movementPattern) {
@@ -2859,20 +2881,20 @@ fun computeRealisticCatPose(
         }
 
         PetAction.SIT_AND_WATCH -> {
-            // Settles into a chosen sitting style (Cat Loaf / Side Lean / Tall Watch) and peacefully watches the room!
+            // Settles into an alert or leaning sitting style (distinct from dedicated Kitty Loaf!) and watches the room
             val env = sin(p * PI.toFloat())
             val sweep = sin(p * PI.toFloat() * 2f)
             val chosenSit = when (hideVariantIndex % 3) {
-                0 -> CatSitStyle.CAT_LOAF
+                0 -> CatSitStyle.STANDARD_SIT
                 1 -> CatSitStyle.SIDE_LEAN
                 else -> CatSitStyle.TALL_WATCH
             }
             CatArticulationPose(
                 offsetXDp = 0f,
                 offsetYDp = baseFloorY + when (chosenSit) {
-                    CatSitStyle.CAT_LOAF -> 9f * env
                     CatSitStyle.SIDE_LEAN -> 5f * env
-                    else -> -4f * env
+                    CatSitStyle.TALL_WATCH -> -4f * env
+                    else -> 0f
                 },
                 bodyRotationDeg = if (chosenSit == CatSitStyle.SIDE_LEAN) 6f * env else 0f,
                 spineArch = 0.20f * env,
@@ -2880,12 +2902,64 @@ fun computeRealisticCatPose(
                 earTwitchDeg = sin(p * PI.toFloat() * 8f) * 6f * env,
                 tailPhase = p * 7f,
                 tailExcitement = 0.65f,
-                tailPose = if (chosenSit == CatSitStyle.CAT_LOAF) CatTailPose.WRAPPED else CatTailPose.CURLED,
+                tailPose = CatTailPose.CURLED,
                 sitStyle = chosenSit,
                 eyeState = if (p in 0.44f..0.56f) CatEyeState.HAPPY_CLOSED else CatEyeState.NORMAL,
                 slowBlinkAmount = if (p in 0.40f..0.60f) sin(((p - 0.40f) / 0.20f) * PI.toFloat()) else 0f,
                 pupilOffsetX = sweep * 3.8f,
                 blushIntensity = 0.58f
+            )
+        }
+
+        PetAction.CAT_LOAF -> {
+            // Dedicated cozy Kitty Loaf activity: settles into a rounder, tucked-paws loaf silhouette
+            // with gentle breathing, affectionate slow blinks, subtle ear twitches, and soft tail curls.
+            val settle = when {
+                p < 0.10f -> smoothStep01(p / 0.10f)
+                p > 0.94f -> smoothStep01((1f - p) / 0.06f)
+                else -> 1f
+            }
+            val breath = sin(p * PI.toFloat() * 4f + idleTimeSec * 1.4f)
+            val blink1 = if (p in 0.22f..0.38f) sin(((p - 0.22f) / 0.16f) * PI.toFloat()) else 0f
+            val blink2 = if (p in 0.66f..0.82f) sin(((p - 0.66f) / 0.16f) * PI.toFloat()) else 0f
+            val blinkEnv = maxOf(blink1, blink2)
+            val earPulse1 = if (p in 0.42f..0.52f) sin(((p - 0.42f) / 0.10f) * PI.toFloat() * 2f) * 7f else 0f
+            val earPulse2 = if (p in 0.84f..0.92f) sin(((p - 0.84f) / 0.08f) * PI.toFloat() * 2f) * 6f else 0f
+            val loafX = computeLoafSpotOffsetXDp(selectedRoom, stageWidthDp, hideVariantIndex) * settle
+            val glance = sin(p * PI.toFloat() * 2f)
+            CatArticulationPose(
+                offsetXDp = loafX,
+                offsetYDp = baseFloorY + 10f * settle - breath * 1.6f * settle,
+                bodyRotationDeg = 0f,
+                scaleX = 1f,
+                scaleY = 1f,
+                spineArch = (0.20f + 0.05f * breath) * settle,
+                bodyStretch = -0.06f * settle,
+                headTiltDeg = glance * 6.5f * settle,
+                headDipY = (5f + 2f * breath) * settle,
+                earTwitchDeg = (earPulse1 + earPulse2) * settle,
+                leftEarTiltDeg = sin(p * PI.toFloat() * 3f) * 4f * settle,
+                rightEarTiltDeg = -cos(p * PI.toFloat() * 2.5f) * 4f * settle,
+                frontLeftLegDeg = 0f,
+                frontRightLegDeg = 0f,
+                backLeftLegDeg = 0f,
+                backRightLegDeg = 0f,
+                frontLeftPawLift = 0f,
+                frontRightPawLift = 0f,
+                tailPhase = p * 5.2f + idleTimeSec * 1.2f,
+                tailExcitement = 0.42f,
+                tailTipCurl = 0.45f * sin(p * PI.toFloat() * 2f),
+                tailPose = CatTailPose.WRAPPED,
+                sitStyle = CatSitStyle.CAT_LOAF,
+                eyeState = if (blinkEnv > 0.72f) CatEyeState.HAPPY_CLOSED else CatEyeState.NORMAL,
+                pupilOffsetX = (glance * 2.8f).coerceIn(-4.2f, 4.2f),
+                pupilOffsetY = (-0.6f + breath * 0.5f).coerceIn(-3.0f, 3.0f),
+                slowBlinkAmount = blinkEnv,
+                blushIntensity = 0.58f + 0.14f * maxOf(blinkEnv, 0.5f + 0.5f * breath),
+                mouthOpen = 0f,
+                isYawning = false,
+                squashX = 1f + 0.05f * settle + 0.025f * breath * settle,
+                squashY = 1f - 0.06f * settle - 0.025f * breath * settle
             )
         }
 
@@ -3093,7 +3167,7 @@ fun computeRealisticCatPose(
         }
 
         PetAction.LEGENDARY_FLOAT_PURR -> {
-            // Legendary Rare (0.1%): Magical Ghibli Spirit Breeze gently levitates Cutie Kat above golden stardust!
+            // Legendary Rare (0.1%): Magical Ghibli Spirit Breeze gently levitates Furrballs above golden stardust!
             val env = sin(p * PI.toFloat())
             val hover = sin(p * PI.toFloat() * 4f) * 6f
             CatArticulationPose(
@@ -3138,7 +3212,7 @@ fun computeRealisticCatPose(
         }
 
         PetAction.LEGENDARY_ZEN_BLOSSOM -> {
-            // Legendary Rare (0.1%): Ultra-cute meditative loaf as a sakura blossom lands right on Cutie Kat's nose!
+            // Legendary Rare (0.1%): Ultra-cute meditative loaf as a sakura blossom lands right on Furrballs' nose!
             val env = sin(p * PI.toFloat())
             val cross = p in 0.28f..0.82f
             CatArticulationPose(
@@ -3263,6 +3337,206 @@ fun RealisticCatView(
 }
 
 /**
+ * Resolved color palette for a cat's soft white muzzle and whisker transitions,
+ * ensuring natural fur blending on every coat from pure white (Lucy) to dark charcoal (Oreo).
+ */
+data class CatMuzzleStyle(
+    val outerBlendColor: Color,
+    val coreWhiteColor: Color,
+    val padHighlightColor: Color,
+    val chinShadeColor: Color,
+    val whiskerDimpleColor: Color,
+    val whiskerRootColor: Color,
+    val whiskerTipColor: Color
+)
+
+fun computeCatMuzzleStyle(headColor: Color, isPureWhite: Boolean): CatMuzzleStyle {
+    val lum = 0.2126f * headColor.red + 0.7152f * headColor.green + 0.0722f * headColor.blue
+    return when {
+        isPureWhite -> CatMuzzleStyle(
+            outerBlendColor = Color(0xFFF3F6FA),
+            coreWhiteColor = Color.White,
+            padHighlightColor = Color.White,
+            chinShadeColor = Color(0xFFD2DBE6),
+            whiskerDimpleColor = Color(0xFF98A4B3).copy(alpha = 0.34f),
+            whiskerRootColor = Color(0xFF2D221B),
+            whiskerTipColor = Color(0xFF2D221B)
+        )
+        lum < 0.28f -> CatMuzzleStyle(
+            outerBlendColor = lerp(Color(0xFFEEEAE2), headColor, 0.34f),
+            coreWhiteColor = lerp(Color(0xFFFAF7F1), headColor, 0.06f),
+            padHighlightColor = Color(0xFFFFFDF9).copy(alpha = 0.58f),
+            chinShadeColor = lerp(headColor, Color(0xFF1A1614), 0.25f).copy(alpha = 0.26f),
+            whiskerDimpleColor = Color(0xFF4A3D36).copy(alpha = 0.28f),
+            whiskerRootColor = Color(0xFF2D221B),
+            whiskerTipColor = Color(0xFFD6D0C7)
+        )
+        else -> CatMuzzleStyle(
+            outerBlendColor = lerp(Color(0xFFFFF7EC), headColor, 0.26f),
+            coreWhiteColor = Color(0xFFFFFDF8),
+            padHighlightColor = Color.White.copy(alpha = 0.65f),
+            chinShadeColor = lerp(headColor, Color(0xFF5A3E28), 0.22f).copy(alpha = 0.16f),
+            whiskerDimpleColor = Color(0xFF5A3E28).copy(alpha = 0.24f),
+            whiskerRootColor = Color(0xFF2D221B),
+            whiskerTipColor = Color(0xFF2D221B)
+        )
+    }
+}
+
+/**
+ * Proportional soft-oval muzzle geometry that subtly adapts to any head bounds and loaf posture
+ * while keeping whiskers anchored cleanly inside the twin whisker pads.
+ */
+data class CatMuzzleGeometry(
+    val haloLeft: Float,
+    val haloTop: Float,
+    val haloWidth: Float,
+    val haloHeight: Float,
+    val ovalLeft: Float,
+    val ovalTop: Float,
+    val ovalWidth: Float,
+    val ovalHeight: Float,
+    val leftPadCenter: Offset,
+    val rightPadCenter: Offset,
+    val padWidth: Float,
+    val padHeight: Float,
+    val chinShadeLeft: Float,
+    val chinShadeTop: Float,
+    val chinShadeWidth: Float,
+    val chinShadeHeight: Float,
+    val leftWhiskerOrigins: List<Offset>,
+    val rightWhiskerOrigins: List<Offset>
+)
+
+fun computeCatMuzzleGeometry(
+    headLeft: Float = 38f,
+    headTop: Float = 42f,
+    headWidth: Float = 124f,
+    headHeight: Float = 94f,
+    isLoafing: Boolean = false
+): CatMuzzleGeometry {
+    val cx = headLeft + headWidth * 0.5f
+    val loafBoost = if (isLoafing) 1.04f else 1.0f
+    val ovalWidth = headWidth * 0.54f * loafBoost
+    val ovalHeight = headHeight * 0.355f
+    val cy = headTop + headHeight * 0.76f
+    val ovalLeft = cx - ovalWidth * 0.5f
+    val ovalTop = cy - ovalHeight * 0.5f
+    val haloWidth = ovalWidth * 1.15f
+    val haloHeight = ovalHeight * 1.14f
+    val haloLeft = cx - haloWidth * 0.5f
+    val haloTop = cy - haloHeight * 0.5f
+    val padWidth = ovalWidth * 0.42f
+    val padHeight = ovalHeight * 0.66f
+    val leftPadCenter = Offset(cx - ovalWidth * 0.18f, cy - ovalHeight * 0.04f)
+    val rightPadCenter = Offset(cx + ovalWidth * 0.18f, cy - ovalHeight * 0.04f)
+    val chinShadeWidth = ovalWidth * 0.84f
+    val chinShadeHeight = ovalHeight * 0.26f
+    val chinShadeLeft = cx - chinShadeWidth * 0.5f
+    val chinShadeTop = ovalTop + ovalHeight * 0.78f
+    val leftWhiskerOrigins = listOf(
+        Offset(cx - ovalWidth * 0.34f, cy - ovalHeight * 0.12f),
+        Offset(cx - ovalWidth * 0.36f, cy + ovalHeight * 0.06f)
+    )
+    val rightWhiskerOrigins = listOf(
+        Offset(cx + ovalWidth * 0.34f, cy - ovalHeight * 0.12f),
+        Offset(cx + ovalWidth * 0.36f, cy + ovalHeight * 0.06f)
+    )
+    return CatMuzzleGeometry(
+        haloLeft = haloLeft,
+        haloTop = haloTop,
+        haloWidth = haloWidth,
+        haloHeight = haloHeight,
+        ovalLeft = ovalLeft,
+        ovalTop = ovalTop,
+        ovalWidth = ovalWidth,
+        ovalHeight = ovalHeight,
+        leftPadCenter = leftPadCenter,
+        rightPadCenter = rightPadCenter,
+        padWidth = padWidth,
+        padHeight = padHeight,
+        chinShadeLeft = chinShadeLeft,
+        chinShadeTop = chinShadeTop,
+        chinShadeWidth = chinShadeWidth,
+        chinShadeHeight = chinShadeHeight,
+        leftWhiskerOrigins = leftWhiskerOrigins,
+        rightWhiskerOrigins = rightWhiskerOrigins
+    )
+}
+
+internal fun DrawScope.drawSoftWhiteCatMuzzle(
+    style: CatMuzzleStyle,
+    geo: CatMuzzleGeometry,
+    isPureWhite: Boolean
+) {
+    val cx = geo.ovalLeft + geo.ovalWidth * 0.5f
+    val cy = geo.ovalTop + geo.ovalHeight * 0.5f
+    // 1. Soft fur-blended outer halo so the muzzle integrates naturally without hard sticker edges
+    drawOval(
+        brush = Brush.radialGradient(
+            colors = listOf(style.outerBlendColor, style.outerBlendColor.copy(alpha = 0f)),
+            center = Offset(cx, cy),
+            radius = geo.haloWidth * 0.54f
+        ),
+        topLeft = Offset(geo.haloLeft, geo.haloTop),
+        size = Size(geo.haloWidth, geo.haloHeight)
+    )
+    // 2. Gentle under-chin shadow for subtle 3D plush volume
+    drawOval(
+        color = style.chinShadeColor,
+        topLeft = Offset(geo.chinShadeLeft, geo.chinShadeTop),
+        size = Size(geo.chinShadeWidth, geo.chinShadeHeight)
+    )
+    // 3. Soft white oval muzzle cushion
+    val midTone = lerp(style.coreWhiteColor, style.outerBlendColor, 0.55f)
+    drawOval(
+        brush = Brush.radialGradient(
+            colors = listOf(style.coreWhiteColor, style.coreWhiteColor, midTone),
+            center = Offset(cx, cy - geo.ovalHeight * 0.08f),
+            radius = geo.ovalWidth * 0.56f
+        ),
+        topLeft = Offset(geo.ovalLeft, geo.ovalTop),
+        size = Size(geo.ovalWidth, geo.ovalHeight)
+    )
+    if (isPureWhite) {
+        drawArc(
+            color = style.chinShadeColor.copy(alpha = 0.58f),
+            startAngle = 15f,
+            sweepAngle = 150f,
+            useCenter = false,
+            topLeft = Offset(geo.ovalLeft, geo.ovalTop),
+            size = Size(geo.ovalWidth, geo.ovalHeight),
+            style = Stroke(width = 1.1f, cap = StrokeCap.Round)
+        )
+    }
+    // 4. Twin plush whisker-pad puff highlights
+    drawOval(
+        color = style.padHighlightColor,
+        topLeft = Offset(
+            geo.leftPadCenter.x - geo.padWidth * 0.5f,
+            geo.leftPadCenter.y - geo.padHeight * 0.5f
+        ),
+        size = Size(geo.padWidth, geo.padHeight)
+    )
+    drawOval(
+        color = style.padHighlightColor,
+        topLeft = Offset(
+            geo.rightPadCenter.x - geo.padWidth * 0.5f,
+            geo.rightPadCenter.y - geo.padHeight * 0.5f
+        ),
+        size = Size(geo.padWidth, geo.padHeight)
+    )
+    // 5. Delicate whisker-root dimples anchoring whiskers directly into the muzzle pads
+    val dimpleRadius = (geo.ovalWidth * 0.017f).coerceIn(0.8f, 1.3f)
+    geo.leftWhiskerOrigins.forEach { origin ->
+        drawCircle(style.whiskerDimpleColor, radius = dimpleRadius, center = origin)
+    }
+    geo.rightWhiskerOrigins.forEach { origin ->
+        drawCircle(style.whiskerDimpleColor, radius = dimpleRadius, center = origin)
+    }
+}
+
+/**
  * Draws the articulated, flexible cat inside a [DrawScope] normalized to a 200x200 virtual coordinate space.
  */
 fun DrawScope.drawArticulatedCat(
@@ -3342,6 +3616,9 @@ fun DrawScope.drawArticulatedCat(
     }) {
         val archY = -pose.spineArch * 18f
         val stretchX = pose.bodyStretch * 22f
+        val isLoafing = pose.sitStyle == CatSitStyle.CAT_LOAF &&
+            pose.frontLeftPawLift < 0.1f &&
+            pose.frontRightPawLift < 0.1f
 
         // 1. MULTI-POSE EXPRESSIVE FLEXIBLE TAIL (10 distinct tail positions, strictly clamped inside 16..184 — ZERO clipping!)
         val tailCurve = computeTailCurvePoints(pose = pose, archY = archY, stretchX = stretchX)
@@ -3365,66 +3642,90 @@ fun DrawScope.drawArticulatedCat(
             center = tailCurve.tip
         )
 
-        // 2. BACK LEGS (Articulated behind torso)
-        drawArticulatedLeg(
-            hip = Offset(72f - stretchX * 0.4f, 148f),
-            swingDeg = pose.backLeftLegDeg,
-            lift = 0f,
-            legLength = 32f,
-            primaryColor = darkerPrimary,
-            pawColor = secondaryColor,
-            showClaws = false
-        )
-        drawArticulatedLeg(
-            hip = Offset(128f + stretchX * 0.4f, 148f),
-            swingDeg = pose.backRightLegDeg,
-            lift = 0f,
-            legLength = 32f,
-            primaryColor = darkerPrimary,
-            pawColor = secondaryColor,
-            showClaws = false
-        )
+        // 2. BACK LEGS (Tucked into soft rounded haunches during Kitty Loaf, otherwise articulated behind torso)
+        if (isLoafing) {
+            drawOval(
+                color = darkerPrimary,
+                topLeft = Offset(44f, 134f + archY * 0.15f),
+                size = Size(28f, 34f)
+            )
+            drawOval(
+                color = darkerPrimary,
+                topLeft = Offset(128f, 134f + archY * 0.15f),
+                size = Size(28f, 34f)
+            )
+        } else {
+            drawArticulatedLeg(
+                hip = Offset(72f - stretchX * 0.4f, 148f),
+                swingDeg = pose.backLeftLegDeg,
+                lift = 0f,
+                legLength = 32f,
+                primaryColor = darkerPrimary,
+                pawColor = secondaryColor,
+                showClaws = false
+            )
+            drawArticulatedLeg(
+                hip = Offset(128f + stretchX * 0.4f, 148f),
+                swingDeg = pose.backRightLegDeg,
+                lift = 0f,
+                legLength = 32f,
+                primaryColor = darkerPrimary,
+                pawColor = secondaryColor,
+                showClaws = false
+            )
+        }
 
-        // 3. FLEXIBLE TORSO & SPINE (Curved Bézier body that arches and stretches)
-        val bodyLeft = 58f - stretchX
-        val bodyRight = 142f + stretchX
-        val bodyTop = 104f + archY
-        val bodyBottom = 164f - archY * 0.25f
+        // 3. FLEXIBLE TORSO & SPINE (Plumper, rounder compact bread-loaf when loafing; curved flexible spine otherwise)
+        val bodyLeft = if (isLoafing) 44f - stretchX * 0.4f else 58f - stretchX
+        val bodyRight = if (isLoafing) 156f + stretchX * 0.4f else 142f + stretchX
+        val bodyTop = if (isLoafing) 104f + archY * 0.6f else 104f + archY
+        val bodyBottom = if (isLoafing) 171f - archY * 0.10f else 164f - archY * 0.25f
 
-        val torsoPath = Path().apply {
-            moveTo(bodyLeft + 10f, bodyTop + 12f)
-            // Flexible spine curve
-            cubicTo(
-                80f, bodyTop - 14f + archY * 0.6f,
-                120f, bodyTop - 14f + archY * 0.6f,
-                bodyRight - 10f, bodyTop + 12f
-            )
-            // Right flank
-            cubicTo(
-                bodyRight + 8f, bodyTop + 34f,
-                bodyRight + 4f, bodyBottom,
-                bodyRight - 16f, bodyBottom
-            )
-            // Soft belly curve
-            cubicTo(
-                115f, bodyBottom + 6f + archY * 0.3f,
-                85f, bodyBottom + 6f + archY * 0.3f,
-                bodyLeft + 16f, bodyBottom
-            )
-            // Left flank
-            cubicTo(
-                bodyLeft - 4f, bodyBottom,
-                bodyLeft - 8f, bodyTop + 34f,
-                bodyLeft + 10f, bodyTop + 12f
-            )
-            close()
+        val torsoPath = if (isLoafing) {
+            Path().apply {
+                moveTo(bodyLeft + 14f, bodyTop + 14f)
+                cubicTo(72f, bodyTop - 10f + archY * 0.4f, 128f, bodyTop - 10f + archY * 0.4f, bodyRight - 14f, bodyTop + 14f)
+                cubicTo(bodyRight + 10f, bodyTop + 34f, bodyRight + 6f, bodyBottom, bodyRight - 18f, bodyBottom)
+                cubicTo(122f, bodyBottom + 5f, 78f, bodyBottom + 5f, bodyLeft + 18f, bodyBottom)
+                cubicTo(bodyLeft - 6f, bodyBottom, bodyLeft - 10f, bodyTop + 34f, bodyLeft + 14f, bodyTop + 14f)
+                close()
+            }
+        } else {
+            Path().apply {
+                moveTo(bodyLeft + 10f, bodyTop + 12f)
+                // Flexible spine curve
+                cubicTo(
+                    80f, bodyTop - 14f + archY * 0.6f,
+                    120f, bodyTop - 14f + archY * 0.6f,
+                    bodyRight - 10f, bodyTop + 12f
+                )
+                // Right flank
+                cubicTo(
+                    bodyRight + 8f, bodyTop + 34f,
+                    bodyRight + 4f, bodyBottom,
+                    bodyRight - 16f, bodyBottom
+                )
+                // Soft belly curve
+                cubicTo(
+                    115f, bodyBottom + 6f + archY * 0.3f,
+                    85f, bodyBottom + 6f + archY * 0.3f,
+                    bodyLeft + 16f, bodyBottom
+                )
+                // Left flank
+                cubicTo(
+                    bodyLeft - 4f, bodyBottom,
+                    bodyLeft - 8f, bodyTop + 34f,
+                    bodyLeft + 10f, bodyTop + 12f
+                )
+                close()
+            }
         }
         drawPath(
             path = torsoPath,
             brush = Brush.radialGradient(
                 colors = listOf(coatHighlight, primaryColor, coatShade),
                 center = Offset(94f, (bodyTop + bodyBottom) * 0.45f),
-                radius = 74f
+                radius = if (isLoafing) 82f else 74f
             )
         )
         if (isPureWhite) {
@@ -3441,56 +3742,62 @@ fun DrawScope.drawArticulatedCat(
             brush = Brush.radialGradient(
                 colors = listOf(bellyHighlight, secondaryColor),
                 center = Offset(100f, bodyTop + 32f),
-                radius = 44f
+                radius = if (isLoafing) 48f else 44f
             ),
-            topLeft = Offset(74f - stretchX * 0.2f, bodyTop + 14f),
-            size = Size(52f + stretchX * 0.4f, (bodyBottom - bodyTop) * 0.78f)
+            topLeft = Offset(if (isLoafing) 66f else 74f - stretchX * 0.2f, bodyTop + (if (isLoafing) 16f else 14f)),
+            size = Size(if (isLoafing) 68f else 52f + stretchX * 0.4f, (bodyBottom - bodyTop) * (if (isLoafing) 0.74f else 0.78f))
         )
 
         // Tabby Back Stripes in Cat-Type-Specific Pattern Color (skipped for pure white coats)
         val stripeColor = CatCustomizationCatalog.resolvePatternColorForCatType(primaryColor)
         if (stripeColor != primaryColor) {
+            val stripeOuterOffset = if (isLoafing) 12f else 0f
             drawLine(
                 color = stripeColor,
-                start = Offset(66f, bodyTop + 22f),
-                end = Offset(78f, bodyTop + 26f),
+                start = Offset(66f - stripeOuterOffset, bodyTop + 22f),
+                end = Offset(78f - stripeOuterOffset * 0.6f, bodyTop + 26f),
                 strokeWidth = 5f,
                 cap = StrokeCap.Round
             )
             drawLine(
                 color = stripeColor,
-                start = Offset(134f, bodyTop + 22f),
-                end = Offset(122f, bodyTop + 26f),
+                start = Offset(134f + stripeOuterOffset, bodyTop + 22f),
+                end = Offset(122f + stripeOuterOffset * 0.6f, bodyTop + 26f),
                 strokeWidth = 5f,
                 cap = StrokeCap.Round
             )
             drawLine(
                 color = stripeColor,
-                start = Offset(68f, bodyTop + 34f),
-                end = Offset(79f, bodyTop + 37f),
+                start = Offset(68f - stripeOuterOffset, bodyTop + 34f),
+                end = Offset(79f - stripeOuterOffset * 0.6f, bodyTop + 37f),
                 strokeWidth = 4.5f,
                 cap = StrokeCap.Round
             )
             drawLine(
                 color = stripeColor,
-                start = Offset(132f, bodyTop + 34f),
-                end = Offset(121f, bodyTop + 37f),
+                start = Offset(132f + stripeOuterOffset, bodyTop + 34f),
+                end = Offset(121f + stripeOuterOffset * 0.6f, bodyTop + 37f),
                 strokeWidth = 4.5f,
                 cap = StrokeCap.Round
             )
         }
 
-        // 4. FRONT LEGS & ARTICULATED PAWS (Tucks into adorable kitty-loaf buns when sitStyle == CAT_LOAF!)
-        if (pose.sitStyle == CatSitStyle.CAT_LOAF && pose.frontLeftPawLift < 0.1f && pose.frontRightPawLift < 0.1f) {
+        // 4. FRONT LEGS & ARTICULATED PAWS (Tucks neatly underneath chest fluff into adorable kitty-loaf buns when loafing!)
+        if (isLoafing) {
             drawOval(
-                color = secondaryColor,
-                topLeft = Offset(66f, 152f + archY * 0.15f),
-                size = Size(28f, 17f)
+                color = darkerPrimary.copy(alpha = 0.25f),
+                topLeft = Offset(64f, 155f + archY * 0.12f),
+                size = Size(72f, 16f)
             )
             drawOval(
                 color = secondaryColor,
-                topLeft = Offset(106f, 152f + archY * 0.15f),
-                size = Size(28f, 17f)
+                topLeft = Offset(68f, 158f + archY * 0.12f),
+                size = Size(26f, 13f)
+            )
+            drawOval(
+                color = secondaryColor,
+                topLeft = Offset(106f, 158f + archY * 0.12f),
+                size = Size(26f, 13f)
             )
         } else {
             drawArticulatedLeg(
@@ -3674,32 +3981,25 @@ fun DrawScope.drawArticulatedCat(
                     drawLine(stripeColor, Offset(78f, 100f), Offset(122f, 100f), strokeWidth = 4.5f, cap = StrokeCap.Round)
                 }
             } else {
-                // Softly blended plush muzzle highlight that naturally matches the cat's body coat
-                val muzzleHighlight = if (headIsPureWhite) Color.White else lerp(resolvedHeadColor, Color.White, 0.16f)
-                drawOval(
-                    brush = Brush.radialGradient(
-                        colors = listOf(muzzleHighlight, resolvedHeadColor.copy(alpha = 0f)),
-                        center = Offset(100f, 110f),
-                        radius = 34f
-                    ),
-                    topLeft = Offset(68f, 91f),
-                    size = Size(64f, 39f)
-                )
+                // Softly blended plush white muzzle integrated seamlessly into every coat color
+                val muzzleStyle = computeCatMuzzleStyle(resolvedHeadColor, headIsPureWhite)
+                val muzzleGeo = computeCatMuzzleGeometry(isLoafing = isLoafing)
+                drawSoftWhiteCatMuzzle(muzzleStyle, muzzleGeo, headIsPureWhite)
 
-                // Soft Hand-Painted Ghibli Cheek Blushes (warmer when happy/purring/slow-blinking!)
+                // Soft Hand-Painted Ghibli Cheek Blushes framing the white muzzle
                 val blushAlpha = maxOf(
                     pose.blushIntensity,
                     if (pose.eyeState == CatEyeState.HAPPY_CLOSED || pose.mouthOpen > 0.2f) 0.62f else 0.44f
                 ).coerceIn(0.30f, 0.78f)
                 drawOval(
                     color = Color(0xFFF28B9C).copy(alpha = blushAlpha),
-                    topLeft = Offset(48f, 95f),
-                    size = Size(23f, 13f)
+                    topLeft = Offset(44f, 96f),
+                    size = Size(22f, 12.5f)
                 )
                 drawOval(
                     color = Color(0xFFF28B9C).copy(alpha = blushAlpha),
-                    topLeft = Offset(129f, 95f),
-                    size = Size(23f, 13f)
+                    topLeft = Offset(134f, 96f),
+                    size = Size(22f, 12.5f)
                 )
 
                 // Forehead Tabby Stripes (skipped for pure white coats)
@@ -3844,12 +4144,34 @@ fun DrawScope.drawArticulatedCat(
                 }
                 drawPath(mouthPath, color = outlineDark, style = Stroke(width = 3.2f, cap = StrokeCap.Round))
 
-                // Twitching Whiskers
+                // Twitching Whiskers originating naturally from the white muzzle pads
                 val whiskerTwitch = pose.earTwitchDeg * 0.4f
-                drawLine(outlineDark, Offset(28f, 95f + whiskerTwitch), Offset(64f, 100f), strokeWidth = 2.6f, cap = StrokeCap.Round)
-                drawLine(outlineDark, Offset(26f, 108f - whiskerTwitch), Offset(64f, 106f), strokeWidth = 2.6f, cap = StrokeCap.Round)
-                drawLine(outlineDark, Offset(172f, 95f - whiskerTwitch), Offset(136f, 100f), strokeWidth = 2.6f, cap = StrokeCap.Round)
-                drawLine(outlineDark, Offset(174f, 108f + whiskerTwitch), Offset(136f, 106f), strokeWidth = 2.6f, cap = StrokeCap.Round)
+                val leftTopOrigin = muzzleGeo.leftWhiskerOrigins[0]
+                val leftBotOrigin = muzzleGeo.leftWhiskerOrigins[1]
+                val rightTopOrigin = muzzleGeo.rightWhiskerOrigins[0]
+                val rightBotOrigin = muzzleGeo.rightWhiskerOrigins[1]
+                val leftTopTip = Offset(28f, 95f + whiskerTwitch)
+                val leftBotTip = Offset(26f, 108f - whiskerTwitch)
+                val rightTopTip = Offset(172f, 95f - whiskerTwitch)
+                val rightBotTip = Offset(174f, 108f + whiskerTwitch)
+                listOf(
+                    leftTopOrigin to leftTopTip,
+                    leftBotOrigin to leftBotTip,
+                    rightTopOrigin to rightTopTip,
+                    rightBotOrigin to rightBotTip
+                ).forEach { (origin, tip) ->
+                    drawLine(
+                        brush = Brush.linearGradient(
+                            colors = listOf(muzzleStyle.whiskerRootColor, muzzleStyle.whiskerTipColor),
+                            start = origin,
+                            end = tip
+                        ),
+                        start = origin,
+                        end = tip,
+                        strokeWidth = 2.5f,
+                        cap = StrokeCap.Round
+                    )
+                }
             }
 
             // Equippable Head Accessories (rendered in head transform so they tilt & bounce naturally!)
@@ -4011,7 +4333,6 @@ fun ClassicDoublerCatIcon(
         val earInner = Color(0xFFFFADAD)
         val eyeDark = Color(0xFF2D221B)
         val nosePink = Color(0xFFFF758F)
-        val whiskerBrown = Color(0xFF5A3E28)
 
         withTransform({
             translate(
@@ -4132,6 +4453,16 @@ fun ClassicDoublerCatIcon(
                 drawLine(stripeColor, Offset(154f, 102f), Offset(140f, 102f), strokeWidth = 4.5f, cap = StrokeCap.Round)
             }
 
+            // Soft White Muzzle integrated cleanly into the classic Doubler face
+            val muzzleStyle = computeCatMuzzleStyle(headShade, isPureWhite)
+            val muzzleGeo = computeCatMuzzleGeometry(
+                headLeft = 40f,
+                headTop = 45f,
+                headWidth = 120f,
+                headHeight = 93f
+            )
+            drawSoftWhiteCatMuzzle(muzzleStyle, muzzleGeo, isPureWhite)
+
             // Left Eye & Right Eye
             drawOval(eyeColor, topLeft = Offset(64f, 77f), size = Size(20f, 22f))
             drawCircle(Color.White, radius = 3.5f, center = Offset(71f, 84f))
@@ -4159,11 +4490,25 @@ fun ClassicDoublerCatIcon(
             drawPath(mouthLeft, color = eyeDark, style = Stroke(width = 3.5f, cap = StrokeCap.Round))
             drawPath(mouthRight, color = eyeDark, style = Stroke(width = 3.5f, cap = StrokeCap.Round))
 
-            // Whiskers
-            drawLine(whiskerBrown, Offset(32f, 96f), Offset(64f, 100f), strokeWidth = 2.8f, cap = StrokeCap.Round)
-            drawLine(whiskerBrown, Offset(30f, 108f), Offset(64f, 106f), strokeWidth = 2.8f, cap = StrokeCap.Round)
-            drawLine(whiskerBrown, Offset(168f, 96f), Offset(136f, 100f), strokeWidth = 2.8f, cap = StrokeCap.Round)
-            drawLine(whiskerBrown, Offset(170f, 108f), Offset(136f, 106f), strokeWidth = 2.8f, cap = StrokeCap.Round)
+            // Whiskers originating from the white muzzle pads
+            listOf(
+                muzzleGeo.leftWhiskerOrigins[0] to Offset(32f, 96f),
+                muzzleGeo.leftWhiskerOrigins[1] to Offset(30f, 108f),
+                muzzleGeo.rightWhiskerOrigins[0] to Offset(168f, 96f),
+                muzzleGeo.rightWhiskerOrigins[1] to Offset(170f, 108f)
+            ).forEach { (origin, tip) ->
+                drawLine(
+                    brush = Brush.linearGradient(
+                        colors = listOf(muzzleStyle.whiskerRootColor, muzzleStyle.whiskerTipColor),
+                        start = origin,
+                        end = tip
+                    ),
+                    start = origin,
+                    end = tip,
+                    strokeWidth = 2.6f,
+                    cap = StrokeCap.Round
+                )
+            }
 
             // Front Paws (colored with secondaryColor)
             drawOval(secondaryColor, topLeft = Offset(64f, 166f), size = Size(24f, 16f))

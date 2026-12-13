@@ -361,6 +361,13 @@ enum class PetAction(
         durationMs = 4200,
         isTapBehavior = true
     ),
+    CAT_LOAF(
+        title = "Kitty Loaf",
+        emoji = "🍞",
+        statusBubble = "",
+        durationMs = 7200,
+        isTapBehavior = true
+    ),
 
     // Rare Behaviour Animations (Common Rare 10%, Uncommon Rare 5%, Epic Rare 1%, Legendary Rare 0.1%)
     PLAY_BOW(
@@ -517,6 +524,7 @@ enum class PetAction(
             FEED_MILK -> "Drinking"
             TOILET_BREAK -> "Pooping"
             SLEEP_NAP -> "Napping"
+            CAT_LOAF -> "Loafing"
             else -> title
         }
 
@@ -528,7 +536,7 @@ enum class PetAction(
 }
 
 /**
- * Strict single-action lock ensuring Cutie Kat can only perform ONE activity at a time.
+ * Strict single-action lock ensuring Furrballs can only perform ONE activity at a time.
  * While any activity is active, all new player-triggered and autonomous requests are rejected
  * (never queued, stacked, restarted, or interrupted) until the active token completes fully.
  */

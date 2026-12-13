@@ -1,8 +1,8 @@
-# Cutie Kat 🐾
+# Furrballs 🐾
 
 An interactive Android virtual cat game built with **Jetpack Compose**, featuring procedural cat animations, audio synthesizer, **Pet Mode**, and **Cat TV Lounge**.
 
-![Cutie Kat](app/src/main/res/drawable/ic_launcher_foreground.xml)
+![Furrballs](app/src/main/res/drawable/ic_launcher_foreground.xml)
 
 ---
 

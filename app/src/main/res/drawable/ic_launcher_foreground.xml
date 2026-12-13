@@ -5,7 +5,7 @@
     android:viewportWidth="200"
     android:viewportHeight="200">
 
-    <!-- Exact Full-Body Procedural Sunny Cat from Cutie Kat -->
+    <!-- Exact Full-Body Procedural Sunny Cat from Furrballs -->
     <group
         android:scaleX="0.72"
         android:scaleY="0.72"
@@ -161,20 +161,36 @@
             android:fillColor="#FF8C24"
             android:pathData="M100,42 A62,47 0 1,0 100,136 A62,47 0 1,0 100,42" />
 
-        <!-- 9. FLUFFY CREAM MUZZLE -->
+        <!-- 9. SOFT WHITE OVAL MUZZLE WITH FUR-BLENDED HALO -->
         <path
-            android:fillColor="#FFE5B8"
-            android:pathData="M100,91 A32,19.5 0 1,0 100,130 A32,19.5 0 1,0 100,91" />
+            android:fillColor="#FFF2DE"
+            android:fillAlpha="0.72"
+            android:pathData="M100,94.5 A38.5,19 0 1,0 100,132.5 A38.5,19 0 1,0 100,94.5" />
+        <path
+            android:fillColor="#FFFDF8"
+            android:pathData="M100,96.8 A33.5,16.7 0 1,0 100,130.2 A33.5,16.7 0 1,0 100,96.8" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:fillAlpha="0.65"
+            android:pathData="M88,101.8 A14,11 0 1,0 88,123.8 A14,11 0 1,0 88,101.8" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:fillAlpha="0.65"
+            android:pathData="M112,101.8 A14,11 0 1,0 112,123.8 A14,11 0 1,0 112,101.8" />
+        <path
+            android:fillColor="#5A3E28"
+            android:fillAlpha="0.22"
+            android:pathData="M77.2,108.4 A1.1,1.1 0 1,0 77.2,110.6 A1.1,1.1 0 1,0 77.2,108.4 M75.9,114.4 A1.1,1.1 0 1,0 75.9,116.6 A1.1,1.1 0 1,0 75.9,114.4 M122.8,108.4 A1.1,1.1 0 1,0 122.8,110.6 A1.1,1.1 0 1,0 122.8,108.4 M124.1,114.4 A1.1,1.1 0 1,0 124.1,116.6 A1.1,1.1 0 1,0 124.1,114.4" />
 
         <!-- Rosy Kawaii Cheek Blushes -->
         <path
             android:fillColor="#FF8DA1"
             android:fillAlpha="0.48"
-            android:pathData="M59,95 A11,6.5 0 1,0 59,108 A11,6.5 0 1,0 59,95" />
+            android:pathData="M55,96 A11,6.25 0 1,0 55,108.5 A11,6.25 0 1,0 55,96" />
         <path
             android:fillColor="#FF8DA1"
             android:fillAlpha="0.48"
-            android:pathData="M141,95 A11,6.5 0 1,0 141,108 A11,6.5 0 1,0 141,95" />
+            android:pathData="M145,96 A11,6.25 0 1,0 145,108.5 A11,6.25 0 1,0 145,96" />
 
         <!-- Forehead Tiger Tabby Stripes -->
         <path
@@ -238,16 +254,16 @@
             android:strokeLineCap="round"
             android:pathData="M86,111 Q93,118 100,107 Q107,118 114,111" />
 
-        <!-- 13. WHISKERS -->
+        <!-- 13. WHISKERS (originating cleanly from the white muzzle pads) -->
         <path
             android:strokeColor="#2D221B"
-            android:strokeWidth="2.6"
+            android:strokeWidth="2.5"
             android:strokeLineCap="round"
-            android:pathData="M28,95 L64,100 M26,108 L64,106" />
+            android:pathData="M28,95 L77.2,109.5 M26,108 L75.9,115.5" />
         <path
             android:strokeColor="#2D221B"
-            android:strokeWidth="2.6"
+            android:strokeWidth="2.5"
             android:strokeLineCap="round"
-            android:pathData="M172,95 L136,100 M174,108 L136,106" />
+            android:pathData="M172,95 L122.8,109.5 M174,108 L124.1,115.5" />
     </group>
 </vector>

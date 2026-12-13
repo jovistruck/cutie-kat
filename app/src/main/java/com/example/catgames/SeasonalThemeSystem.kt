@@ -14,7 +14,7 @@ import java.util.Locale
 import java.util.TimeZone
 
 /**
- * The 7 rotating seasonal themes of Cutie Kat in exact rotation order.
+ * The 7 rotating seasonal themes of Furrballs in exact rotation order.
  */
 enum class SeasonalTheme(
     val id: String,

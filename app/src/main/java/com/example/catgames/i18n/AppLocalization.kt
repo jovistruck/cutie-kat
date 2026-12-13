@@ -25,7 +25,7 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * All 18 languages supported by Cutie Kat.
+ * All 18 languages supported by Furrballs.
  * Default language is strictly [ENGLISH] with automatic fallback when any translation is unavailable.
  */
 enum class AppLanguage(

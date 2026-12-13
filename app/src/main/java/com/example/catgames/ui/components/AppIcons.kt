@@ -16,7 +16,7 @@ import com.example.catgames.SecretCategory
 import com.example.catgames.WorldWeather
 
 /**
- * Consistent Material Symbols Rounded icon library (24dp viewport) used throughout Cutie Kat,
+ * Consistent Material Symbols Rounded icon library (24dp viewport) used throughout Furrballs,
  * replacing all emoji-based UI controls, buttons, menus, navigation, and status indicators.
  */
 object AppIcons {

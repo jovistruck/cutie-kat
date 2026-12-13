@@ -455,7 +455,7 @@ fun DrawScope.drawSpecialReactionAndAffectionEffects(
     val catCenterX = w * 0.5f + catOffsetXDp * dpPx
     val catCenterY = h * 0.5f + catOffsetYDp * dpPx
 
-    // 1. Floating Watercolor Affection Hearts when petting Cutie Kat
+    // 1. Floating Watercolor Affection Hearts when petting Furrballs
     if (heartBurstProgress in 0.01f..0.99f && heartBurstCount > 0) {
         val fade = (1f - heartBurstProgress).coerceIn(0f, 1f)
         for (i in 0 until heartBurstCount) {
@@ -501,7 +501,7 @@ fun DrawScope.drawSpecialReactionAndAffectionEffects(
     // 3. Action-specific magical Ghibli visuals
     when (action) {
         PetAction.RAINBOW_ZOOMIES -> {
-            // Flowing 5-band pastel watercolor Ghibli rainbow ribbon trailing behind Cutie Kat!
+            // Flowing 5-band pastel watercolor Ghibli rainbow ribbon trailing behind Furrballs!
             val rainbow = listOf(
                 Color(0xFFFF8A80),
                 Color(0xFFFFD180),
@@ -595,7 +595,7 @@ fun DrawScope.drawSpecialReactionAndAffectionEffects(
         }
 
         PetAction.WATCH_RAIN -> {
-            // Playful glistening raindrops tumbling down where Cutie Kat bats at them!
+            // Playful glistening raindrops tumbling down where Furrballs bats at them!
             for (d in 0..7) {
                 val dropPhase = ((progress * 3.5f + d * 0.17f) % 1f)
                 val dx = w * (0.28f + d * 0.065f)
@@ -621,7 +621,7 @@ fun DrawScope.drawSpecialReactionAndAffectionEffects(
         }
 
         PetAction.CHASE_BUTTERFLY -> {
-            // Delicate hand-painted Ghibli pastel butterfly fluttering right above Cutie Kat's batting paws!
+            // Delicate hand-painted Ghibli pastel butterfly fluttering right above Furrballs' batting paws!
             val env = sin(progress * PI.toFloat()).coerceIn(0f, 1f)
             val bx = catCenterX + sin(progress * PI.toFloat() * 3f) * 34f * dpPx
             val by = catCenterY - 62f * dpPx - abs(cos(progress * PI.toFloat() * 4f)) * 20f * dpPx
@@ -635,7 +635,7 @@ fun DrawScope.drawSpecialReactionAndAffectionEffects(
         }
 
         PetAction.GROOM_PAW -> {
-            // Tiny clean grooming sparkles shimmering gently near Cutie Kat's fluffy cheek
+            // Tiny clean grooming sparkles shimmering gently near Furrballs' fluffy cheek
             val env = sin(progress * PI.toFloat()).coerceIn(0f, 1f)
             for (s in 0..3) {
                 val sx = catCenterX + (if (s % 2 == 0) -30f else 30f) * dpPx + sin(progress * 10f + s) * 6f * dpPx
@@ -645,7 +645,7 @@ fun DrawScope.drawSpecialReactionAndAffectionEffects(
         }
 
         PetAction.CURIOUS_LOOK, PetAction.INVESTIGATE_FURNITURE -> {
-            // Warm curious floating twinkle dots above Cutie Kat's perked ears
+            // Warm curious floating twinkle dots above Furrballs' perked ears
             val env = sin(progress * PI.toFloat()).coerceIn(0f, 1f)
             val tx = catCenterX + sin(progress * PI.toFloat() * 2f) * 14f * dpPx
             val ty = catCenterY - 62f * dpPx - sin(progress * PI.toFloat() * 4f) * 5f * dpPx
@@ -664,7 +664,7 @@ fun DrawScope.drawSpecialReactionAndAffectionEffects(
         }
 
         PetAction.PAW_AIR -> {
-            // Sparkling floating sunbeam dust motes right above Cutie Kat's batting paws!
+            // Sparkling floating sunbeam dust motes right above Furrballs' batting paws!
             val env = sin(progress * PI.toFloat()).coerceIn(0f, 1f)
             for (m in 0..4) {
                 val mx = catCenterX + (m - 2) * 16f * dpPx + sin(progress * 9f + m) * 7f * dpPx
@@ -695,7 +695,7 @@ fun DrawScope.drawSpecialReactionAndAffectionEffects(
         }
 
         PetAction.FUNNY_SLEEP_POSE -> {
-            // Cozy floating sleepy bubble puffs rising from upside-down snoring belly-up Cutie Kat!
+            // Cozy floating sleepy bubble puffs rising from upside-down snoring belly-up Furrballs!
             val env = sin(progress * PI.toFloat()).coerceIn(0f, 1f)
             for (z in 0..2) {
                 val zPhase = ((progress * 2.2f + z * 0.33f) % 1f)
@@ -746,7 +746,7 @@ fun DrawScope.drawSpecialReactionAndAffectionEffects(
         }
 
         PetAction.LEGENDARY_ZEN_BLOSSOM -> {
-            // Legendary (0.1%) Extremely Rare Idle: a single sakura blossom drifts gently down onto Cutie Kat's nose!
+            // Legendary (0.1%) Extremely Rare Idle: a single sakura blossom drifts gently down onto Furrballs' nose!
             val env = sin(progress * PI.toFloat()).coerceIn(0f, 1f)
             val landT = (progress / 0.30f).coerceIn(0f, 1f)
             val noseX = catCenterX

@@ -102,7 +102,7 @@ class LocalizationQaTest {
             }
 
             if (lang != AppLanguage.ENGLISH) {
-                // Allow a tiny fraction of universal symbols/brand names like "?" or "Cutie Kat"
+                // Allow a tiny fraction of universal symbols/brand names like "?" or "Furrballs"
                 val untranslatedRatio = sameAsEnglishCount.toDouble() / enMap.size.toDouble()
                 assertTrue(
                     "${lang.code}.json has too many untranslated strings: $sameAsEnglishCount / ${enMap.size}",
@@ -304,7 +304,7 @@ class LocalizationQaTest {
                 assertResolved("statusFilter($sf)", "filter.", strings.statusFilterLabel(sf))
             }
 
-            assertEquals(125, SecretCatalog.allSecrets.size)
+            assertEquals(126, SecretCatalog.allSecrets.size)
             SecretCatalog.allSecrets.forEach { secret ->
                 assertResolved("secretTitle(${secret.id})", "secret.", strings.secretTitle(secret))
                 assertResolved("secretDesc(${secret.id})", "secret.", strings.secretDescription(secret))
@@ -317,6 +317,48 @@ class LocalizationQaTest {
 
             // Formatted date time works cleanly without exceptions
             assertTrue(strings.formatDateTime(1_735_689_600_000L).isNotBlank())
+        }
+    }
+
+    @Test
+    fun appRenameToFurrballs_appliedAcrossAll18LanguagesWithNoLegacyBranding() {
+        val dir = resolveI18nDir()
+        val legacyBrandRegex = Regex("cutie\\s+kat", RegexOption.IGNORE_CASE)
+
+        AppLanguage.entries.forEach { lang ->
+            val strings = LocalizationRepository.getStrings(lang)
+            assertEquals("app.name must be Furrballs in ${lang.code}", "Furrballs", strings["app.name"])
+
+            val entries = parseFlatJsonStringMap(File(dir, "${lang.code}.json").readText(Charsets.UTF_8))
+            entries.forEach { (key, value) ->
+                assertFalse(
+                    "Legacy brand 'Cutie Kat' remained in ${lang.code}.json key '$key': $value",
+                    legacyBrandRegex.containsMatchIn(value)
+                )
+                assertFalse(
+                    "Legacy Arabic transliteration remained in ${lang.code}.json key '$key': $value",
+                    value.contains("كيوتي كات")
+                )
+            }
+        }
+
+        // Verify persisted secret ID is preserved while user-facing titles/descriptions use Furrballs
+        assertEquals("cp_crown_of_cutie_kat", SecretIds.CP_CROWN_OF_CUTIE_KAT)
+        SecretCatalog.allSecrets.forEach { secret ->
+            assertFalse(
+                "Legacy brand in secret title ${secret.id}: ${secret.title}",
+                legacyBrandRegex.containsMatchIn(secret.title)
+            )
+            assertFalse(
+                "Legacy brand in secret description ${secret.id}: ${secret.description}",
+                legacyBrandRegex.containsMatchIn(secret.description)
+            )
+        }
+        RareWorldEvent.entries.forEach { ev ->
+            assertFalse(
+                "Legacy brand in rare banner ${ev.id}: ${ev.bannerText}",
+                legacyBrandRegex.containsMatchIn(ev.bannerText)
+            )
         }
     }
 }

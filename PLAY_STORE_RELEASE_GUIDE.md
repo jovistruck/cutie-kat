@@ -1,6 +1,6 @@
-# Cutie Kat — Google Play Store Release Guide
+# Furrballs — Google Play Store Release Guide
 
-This checklist covers everything needed to upload and publish **Cutie Kat** (`io.github.jovistruck.cutiekat`) on Google Play Console.
+This checklist covers everything needed to upload and publish **Furrballs** (`io.github.jovistruck.cutiekat`) on Google Play Console.
 
 ---
 
@@ -82,7 +82,7 @@ https://github.com/jovistruck/cutie-kat/blob/main/PRIVACY_POLICY.md
 - Expected rating: **Everyone (ESRB) / PEGI 3 / USK 0**.
 
 ### F. Target Audience & Families Policy
-- Cutie Kat has no ads, no IAP, no analytics, and no user-generated content, making it compliant if you include younger age groups (e.g., Ages 6–8, 9–12, 13–15, 16–17, 18+).
+- Furrballs has no ads, no IAP, no analytics, and no user-generated content, making it compliant if you include younger age groups (e.g., Ages 6–8, 9–12, 13–15, 16–17, 18+).
 - If you select any age group under 13, review Google Play's **Designed for Families** requirements in Play Console before submitting.
 
 ### G. Mapping File Upload

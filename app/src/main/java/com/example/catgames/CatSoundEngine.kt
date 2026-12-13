@@ -337,6 +337,10 @@ object CatSoundEngine {
                     playPurr(durationMs = 3200L, isActionSound = true, expectedGen = gen, targetVolume = 0.09f)
                 }
             }
+            PetAction.CAT_LOAF -> {
+                playSynthesizedPreset(CozySoundPreset.BLANKET_RUSTLE, gain = 0.30f, pitchJitter = 0.03f)
+                playPurr(durationMs = 3600L, isActionSound = true, expectedGen = gen, targetVolume = 0.09f)
+            }
             PetAction.ROLL,
             PetAction.SIDE_FLOP,
             PetAction.SUDDEN_STRETCH,

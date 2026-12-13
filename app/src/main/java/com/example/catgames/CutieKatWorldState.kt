@@ -3,7 +3,7 @@ package com.example.catgames
 import androidx.compose.ui.graphics.Color
 
 /**
- * Living personality moods that shift across sessions so Cutie Kat always feels alive and surprising.
+ * Living personality moods that shift across sessions so Furrballs always feels alive and surprising.
  */
 enum class CatMood(
     val title: String,
@@ -100,7 +100,7 @@ enum class RareWorldEvent(
         id = "rare_rain_watch",
         title = "Raindrop Serenade",
         emoji = "🌧️💧",
-        bannerText = "🌧️ Raindrops trace the glass — tap or pet Cutie Kat!",
+        bannerText = "🌧️ Raindrops trace the glass — tap or pet Furrballs!",
         rewardCoins = 12,
         rewardAffection = 18,
         secretId = SecretIds.GS_WATER_DROP_HUNTER,
@@ -129,7 +129,7 @@ enum class RareWorldEvent(
 }
 
 /**
- * Equippable Ghibli-inspired costumes & accessories rendered directly on Cutie Kat.
+ * Equippable Ghibli-inspired costumes & accessories rendered directly on Furrballs.
  */
 enum class CatAccessory(
     val id: String,
@@ -238,7 +238,7 @@ fun roomIdentityFor(room: HouseRoom): RoomIdentity = when (room) {
 }
 
 /**
- * Interactive Hide-and-Seek state where Cutie Kat physically walks into a real room object,
+ * Interactive Hide-and-Seek state where Furrballs physically walks into a real room object,
  * stays concealed with occasional peeks/wiggles, and bursts out joyfully when found!
  */
 enum class HideAndSeekPhase {
@@ -256,7 +256,7 @@ data class HideAndSeekState(
 )
 
 /**
- * Anticipation-driven result of petting Cutie Kat (not a flat coin every tap).
+ * Anticipation-driven result of petting Furrballs (not a flat coin every tap).
  */
 data class PetReactionOutcome(
     val affectionGain: Int,
@@ -341,7 +341,7 @@ object CutieKatProgression {
 
     /**
      * Occasionally ignores a non-locked playful command in Mischievous/Sleepy/Royal moods
-     * so Cutie Kat feels like a real cat with her own mind (never blocks care or locked actions!).
+     * so Furrballs feels like a real cat with her own mind (never blocks care or locked actions!).
      */
     fun shouldIgnoreCommand(mood: CatMood, action: PetAction, roll: Float): Boolean {
         if (action.isLockedActivity) return false
@@ -554,7 +554,7 @@ object CutieKatProgression {
     }
 
     /**
-     * Resolves Cutie Kat's most-loved toy from play counts ("Cat remembers favourite toy").
+     * Resolves Furrballs' most-loved toy from play counts ("Cat remembers favourite toy").
      */
     fun favoriteToyFromCounts(counts: Map<String, Int>): PetAction? {
         val topEntry = counts.entries
