@@ -476,7 +476,7 @@ class CatDoublerStateTest {
             "SecretCatalog validation failed: ${validationErrors.joinToString("; ")}",
             validationErrors.isEmpty()
         )
-        org.junit.Assert.assertEquals(125, SecretCatalog.allSecrets.size)
+        org.junit.Assert.assertEquals(127, SecretCatalog.allSecrets.size)
         org.junit.Assert.assertEquals(6, SecretRarity.entries.size)
         org.junit.Assert.assertEquals(11, SecretCategory.entries.size)
         org.junit.Assert.assertTrue(SecretRarity.MYTHICAL.isPrismatic)
@@ -490,7 +490,7 @@ class CatDoublerStateTest {
             "Lamp Guardian", "Armchair Ambush", "Blanket Burrow", "Dust Bunny Hunter",
             "Midnight Movie Cat", "Invisible Audience", "Forgotten Toy Discovery", "Master Lounger",
             "Sofa Circuit", "Living Room Speedrun", "Phantom Pawprints", "Secret Nap Champion",
-            "King of the Living Room", "Hidden Compartment", "Ghost of the Sofa",
+            "King of the Living Room", "Hidden Compartment", "Ghost of the Sofa", "Rainy Lamp Cuddle",
             "Under the Bed", "Pillow Tester", "Curtain Peek", "Blanket Nest", "Moonlight Cat",
             "Wardrobe Wanderer", "Nightstand Investigator", "Dream Chaser", "Cozy Corner",
             "Sleepy Stretch", "Early Bird", "Midnight Patrol", "Dream Walker", "Bedtime Acrobat",
@@ -506,7 +506,7 @@ class CatDoublerStateTest {
             "Secret Tunnel Route", "Palace Parade", "Tower Climber", "Hidden Alcove",
             "Royal Explorer", "Banner Watcher", "Castle Champion", "Royal Guard",
             "Ancient Pawprint", "Heir to the Throne", "Palace Legend", "Crown of Cutie Kat",
-            "Royal Coronation", "True Ruler of the Palace", "Moonlit Chandelier", "Sakura Court Waltz",
+            "Royal Coronation", "True Ruler of the Palace", "Moonlit Chandelier", "Sakura Court Waltz", "Moonbeam Palace Express",
             "Birdwatcher's Paradise", "Visitor from the Stars",
             "Cedar Breeze Napper", "Stardust Lookout",
             "Amber Sanctuary"
@@ -526,16 +526,16 @@ class CatDoublerStateTest {
         // Progress math
         val summary = SecretCatalog.progressSummary(discovered)
         org.junit.Assert.assertEquals(2, summary.foundCount)
-        org.junit.Assert.assertEquals(125, summary.totalCount)
-        org.junit.Assert.assertEquals(123, summary.remainingCount)
+        org.junit.Assert.assertEquals(127, summary.totalCount)
+        org.junit.Assert.assertEquals(125, summary.remainingCount)
         org.junit.Assert.assertEquals(1, summary.discoveredByRarity[SecretRarity.COMMON])
         org.junit.Assert.assertEquals(1, summary.discoveredByRarity[SecretRarity.MYTHICAL])
         org.junit.Assert.assertEquals(0, summary.discoveredByRarity[SecretRarity.LEGENDARY])
 
-        // All view shows 2 discovered + 123 uniform undiscovered placeholders
+        // All view shows 2 discovered + 125 uniform undiscovered placeholders
         val allView = SecretCatalog.filterForJournal(discovered, records, SecretStatusFilter.ALL, null, null)
         org.junit.Assert.assertEquals(2, allView.discoveredSecrets.size)
-        org.junit.Assert.assertEquals(123, allView.undiscoveredPlaceholderCount)
+        org.junit.Assert.assertEquals(125, allView.undiscoveredPlaceholderCount)
         org.junit.Assert.assertFalse(allView.hiddenDueToSpoilerSafeFilter)
 
         // Filtering by Mythical MUST show ONLY discovered Mythical secrets and ZERO locked placeholders!
@@ -679,6 +679,7 @@ class CatDoublerStateTest {
         run(SecretEvent.ActionTriggered(PetAction.ROYAL_STRETCH), HouseRoom.LIVING_ROOM, acc = CatAccessory.KING_CROWN)
         run(SecretEvent.DecorTapped, HouseRoom.LIVING_ROOM, night = true, lampOn = false)
         run(SecretEvent.HidingSpotEntered(0, false), HouseRoom.LIVING_ROOM, night = true) // Ghost of the Sofa!
+        run(SecretEvent.Petted(false, false), HouseRoom.LIVING_ROOM, weather = WorldWeather.GENTLE_RAIN, lampOn = true, streak = 3) // Rainy Lamp Cuddle!
 
         // ===== 2. BEDROOM (22) =====
         run(SecretEvent.HidingSpotEntered(0, false), HouseRoom.SUNNY_BEDROOM)
@@ -752,6 +753,7 @@ class CatDoublerStateTest {
         run(SecretEvent.ActionTriggered(PetAction.FEED_MILK), HouseRoom.ROYAL_CASTLE, acc = CatAccessory.KING_CROWN)
         run(SecretEvent.HideAndSeekFound(0), HouseRoom.ROYAL_CASTLE, acc = CatAccessory.KING_CROWN, weather = WorldWeather.FULL_MOON)
         run(SecretEvent.ActionTriggered(PetAction.ROYAL_STRETCH), HouseRoom.ROYAL_CASTLE, weather = WorldWeather.GOLDEN_HOUR, lampOn = true, acc = CatAccessory.SAKURA_RIBBON)
+        run(SecretEvent.ActionTriggered(PetAction.CARDBOARD_BOX), HouseRoom.ROYAL_CASTLE, night = true, acc = CatAccessory.STARLIGHT_SCARF) // Moonbeam Palace Express!
 
         // ===== 5. OUTDOOR CATIO (19) =====
         run(SecretEvent.ActionTriggered(PetAction.CATIO_TUBE), HouseRoom.OUTDOOR_CATIO)
