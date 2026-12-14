@@ -6,7 +6,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -85,7 +88,9 @@ import com.example.catgames.ui.theme.GhibliWalnut
 import com.example.catgames.ui.theme.GhibliWashi
 import com.example.catgames.ui.theme.LocalSeasonalPalette
 import com.example.catgames.ui.theme.LocalSeasonalTheme
+import com.example.catgames.ui.theme.MutedSlateText
 import com.example.catgames.ui.theme.ShellBorder
+import com.example.catgames.ui.theme.StrongBorder
 import com.example.catgames.ui.theme.WarmAmberSoft
 import kotlinx.coroutines.delay
 import java.util.Calendar
@@ -157,6 +162,12 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private data class LevelUpNotice(
+    val level: Int,
+    val bonusCoins: Int,
+    val triggerId: Long
+)
+
 @Composable
 fun CatGamesApp(modifier: Modifier = Modifier) {
     val context = LocalContext.current
@@ -182,7 +193,8 @@ fun CatGamesApp(modifier: Modifier = Modifier) {
     var hasChosenLanguage by remember {
         mutableStateOf(prefs.getBoolean(KEY_HAS_CHOSEN_LANGUAGE, false))
     }
-    var showHomeLanguageDialog by remember { mutableStateOf(false) }
+    var showHomeLanguageDialog by rememberSaveable { mutableStateOf(false) }
+    var pendingJournalTab by rememberSaveable { mutableStateOf<Int?>(null) }
 
     val selectLanguage: (AppLanguage) -> Unit = { lang ->
         appLanguage = lang
@@ -334,13 +346,26 @@ fun CatGamesApp(modifier: Modifier = Modifier) {
         mutableStateOf(parsed)
     }
 
-    val dayOfYear = remember { Calendar.getInstance().get(Calendar.DAY_OF_YEAR) }
-    val sessionSeed = remember { Random.nextInt(1, 999) }
-    val sessionMood = remember(dayOfYear, sessionSeed) {
-        CutieKatProgression.sessionMood(dayOfYear, sessionSeed)
+    val dayOfYear = rememberSaveable { Calendar.getInstance().get(Calendar.DAY_OF_YEAR) }
+    val sessionSeed = rememberSaveable { Random.nextInt(1, 999) }
+    var activeMoodName by rememberSaveable {
+        mutableStateOf(CutieKatProgression.sessionMood(dayOfYear, sessionSeed).name)
+    }
+    val sessionMood = remember(activeMoodName) {
+        CatMood.entries.firstOrNull { it.name == activeMoodName } ?: CatMood.HAPPY
+    }
+    val onMoodChanged: (CatMood) -> Unit = remember {
+        { nextMood -> activeMoodName = nextMood.name }
     }
     val dailyFavoriteRoom = remember(dayOfYear) {
         CutieKatProgression.dailyFavoriteRoom(dayOfYear)
+    }
+    var levelUpNotice by remember { mutableStateOf<LevelUpNotice?>(null) }
+    LaunchedEffect(levelUpNotice?.triggerId) {
+        if (levelUpNotice != null) {
+            delay(3_600L)
+            levelUpNotice = null
+        }
     }
 
     LaunchedEffect(isSoundEnabled) {
@@ -400,10 +425,22 @@ fun CatGamesApp(modifier: Modifier = Modifier) {
             val next = (affectionXp + delta).coerceAtLeast(0)
             val nextLevel = CutieKatProgression.bondLevelFromXp(next)
             affectionXp = next
-            prefs.edit().putInt(KEY_AFFECTION_XP, next).apply()
+            val editor = prefs.edit().putInt(KEY_AFFECTION_XP, next)
             if (nextLevel > prevLevel) {
+                val bonusCoins = ((prevLevel + 1)..nextLevel).sumOf {
+                    CutieKatProgression.levelUpCoinBonus(it)
+                }
+                val updatedCoins = (pawCoins + bonusCoins).coerceAtLeast(0)
+                pawCoins = updatedCoins
+                editor.putInt(KEY_PAW_COINS, updatedCoins)
                 CatSoundEngine.playMilestoneChime()
+                levelUpNotice = LevelUpNotice(
+                    level = nextLevel,
+                    bonusCoins = bonusCoins,
+                    triggerId = System.nanoTime()
+                )
             }
+            editor.apply()
         }
     }
 
@@ -425,10 +462,25 @@ fun CatGamesApp(modifier: Modifier = Modifier) {
                 val nextRecords = discoveredSecretRecords + (secret.id to record)
                 discoveredSecrets = next
                 discoveredSecretRecords = nextRecords
+                val prevLevel = CutieKatProgression.bondLevelFromXp(affectionXp)
                 val nextXp = affectionXp + secret.rewardAffection
-                val nextCoins = pawCoins + secret.rewardCoins
+                val nextLevel = CutieKatProgression.bondLevelFromXp(nextXp)
+                val levelUpBonusCoins = if (nextLevel > prevLevel) {
+                    ((prevLevel + 1)..nextLevel).sumOf { CutieKatProgression.levelUpCoinBonus(it) }
+                } else {
+                    0
+                }
+                val nextCoins = pawCoins + secret.rewardCoins + levelUpBonusCoins
                 affectionXp = nextXp
                 pawCoins = nextCoins
+                if (nextLevel > prevLevel) {
+                    CatSoundEngine.playMilestoneChime()
+                    levelUpNotice = LevelUpNotice(
+                        level = nextLevel,
+                        bonusCoins = levelUpBonusCoins,
+                        triggerId = System.nanoTime()
+                    )
+                }
                 val editor = prefs.edit()
                     .putStringSet(KEY_DISCOVERED_SECRETS, HashSet(next))
                     .putStringSet(
@@ -556,9 +608,10 @@ fun CatGamesApp(modifier: Modifier = Modifier) {
         LocalStrings provides localizedStrings,
         LocalLayoutDirection provides layoutDirection
     ) {
+    Box(modifier = modifier.fillMaxSize()) {
     Crossfade(
         targetState = currentMode,
-        modifier = modifier,
+        modifier = Modifier.fillMaxSize(),
         label = "modeCrossfade"
     ) { mode ->
         when (mode) {
@@ -579,6 +632,10 @@ fun CatGamesApp(modifier: Modifier = Modifier) {
                 isSoundEnabled = isSoundEnabled,
                 appLanguage = appLanguage,
                 onOpenLanguagePicker = { showHomeLanguageDialog = true },
+                onOpenJournalTab = { tab ->
+                    pendingJournalTab = tab
+                    currentMode = AppMode.PET
+                },
                 onToggleSound = toggleSound,
                 onUnlockItem = unlockItem,
                 onSelectCatProfile = selectCatProfile,
@@ -598,6 +655,9 @@ fun CatGamesApp(modifier: Modifier = Modifier) {
                 selectedRoom = selectedRoom,
                 dailyFavoriteRoom = dailyFavoriteRoom,
                 sessionMood = sessionMood,
+                onMoodChanged = onMoodChanged,
+                initialJournalTabToOpen = pendingJournalTab,
+                onConsumedInitialJournalTab = { pendingJournalTab = null },
                 affectionXp = affectionXp,
                 discoveredSecrets = discoveredSecrets,
                 discoveredSecretRecords = discoveredSecretRecords,
@@ -654,8 +714,10 @@ fun CatGamesApp(modifier: Modifier = Modifier) {
                 bedColor = bedColor,
                 selectedRoom = selectedRoom,
                 dailyFavoriteRoom = dailyFavoriteRoom,
+                sessionMood = sessionMood,
                 affectionXp = affectionXp,
                 discoveredSecrets = discoveredSecrets,
+                discoveredSecretRecords = discoveredSecretRecords,
                 visitedRooms = visitedRooms,
                 secretTrackerState = secretTrackerState,
                 collectedStickers = collectedStickers,
@@ -670,7 +732,10 @@ fun CatGamesApp(modifier: Modifier = Modifier) {
                 onAddAffection = addAffectionXp,
                 onRecordDiscovery = recordDiscovery,
                 onUpdateSecretTrackerState = updateSecretTrackerState,
+                onCollectSticker = collectSticker,
                 onRecordToyPlay = recordToyPlay,
+                onUpdateNickname = updateNickname,
+                onSelectAccessory = selectAccessory,
                 onUnlockItem = unlockItem,
                 onSelectCatProfile = selectCatProfile,
                 onSelectPropColor = { color ->
@@ -696,6 +761,54 @@ fun CatGamesApp(modifier: Modifier = Modifier) {
         }
     }
 
+    AnimatedVisibility(
+        visible = levelUpNotice != null,
+        enter = fadeIn(),
+        exit = fadeOut(),
+        modifier = Modifier
+            .align(Alignment.TopCenter)
+            .padding(top = 12.dp, start = 16.dp, end = 16.dp)
+    ) {
+        levelUpNotice?.let { notice ->
+            val title = localizedStrings.bondTitle(notice.level)
+            val label = stripUiEmojis(
+                localizedStrings.format(
+                    "pet.level_up_toast",
+                    "level" to localizedStrings.formatNumber(notice.level),
+                    "title" to title,
+                    "coins" to localizedStrings.formatNumber(notice.bonusCoins)
+                )
+            )
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = GhibliWashi,
+                shadowElevation = 6.dp,
+                modifier = Modifier
+                    .border(1.5.dp, StrongBorder, RoundedCornerShape(20.dp))
+                    .clickable { levelUpNotice = null }
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = AppIcons.Favorite,
+                        contentDescription = null,
+                        tint = CatOrangeDark,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = label,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = CatBrownText
+                    )
+                }
+            }
+        }
+    }
+
     if (showHomeLanguageDialog) {
         LanguageSelectionDialog(
             selectedLanguage = appLanguage,
@@ -712,6 +825,7 @@ fun CatGamesApp(modifier: Modifier = Modifier) {
                 showHomeLanguageDialog = false
             }
         )
+    }
     }
     }
 }
@@ -734,6 +848,7 @@ fun HomeScreen(
     isSoundEnabled: Boolean,
     appLanguage: AppLanguage = AppLanguage.DEFAULT,
     onOpenLanguagePicker: () -> Unit = {},
+    onOpenJournalTab: (Int) -> Unit = {},
     onToggleSound: () -> Unit,
     onUnlockItem: (String, Int) -> Boolean,
     onSelectCatProfile: (CatProfile) -> Unit,
@@ -829,8 +944,8 @@ fun HomeScreen(
             ) {
                 Surface(
                     shape = RoundedCornerShape(18.dp),
-                    color = WarmAmberSoft,
-                    modifier = Modifier.border(1.5.dp, ShellBorder, RoundedCornerShape(18.dp)),
+                    color = GhibliWashi,
+                    modifier = Modifier.border(1.dp, ShellBorder, RoundedCornerShape(18.dp)),
                     shadowElevation = 2.dp
                 ) {
                     Row(
@@ -886,7 +1001,7 @@ fun HomeScreen(
                         .size(140.dp)
                         .clip(RoundedCornerShape(28.dp))
                         .background(GhibliWashi)
-                        .border(2.dp, seasonalPalette.primary.copy(alpha = 0.65f), RoundedCornerShape(28.dp))
+                        .border(1.5.dp, StrongBorder, RoundedCornerShape(28.dp))
                         .clickable(role = Role.Button) {
                             homeGreetTick++
                             CatSoundEngine.playNaturalCatVocal(CatVocalMood.GREETING, force = true)
@@ -940,7 +1055,13 @@ fun HomeScreen(
                     }
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = GhibliSakuraSoft
+                        color = GhibliSakuraSoft,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable(role = Role.Button) {
+                                CatSoundEngine.playMenuNavigate()
+                                onOpenJournalTab(0)
+                            }
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -963,7 +1084,13 @@ fun HomeScreen(
                     }
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = GhibliMatchaSoft
+                        color = GhibliMatchaSoft,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable(role = Role.Button) {
+                                CatSoundEngine.playMenuNavigate()
+                                onOpenJournalTab(2)
+                            }
                     ) {
                         val totalSecretsCount = remember(SecretCatalog.catalogVersion) { SecretCatalog.allSecrets.size }
                         Row(
@@ -1007,7 +1134,7 @@ fun HomeScreen(
                         )
                     ),
                     fontSize = 12.sp,
-                    color = CatBrownText.copy(alpha = 0.80f),
+                    color = MutedSlateText,
                     textAlign = TextAlign.Center
                 )
             }
@@ -1049,7 +1176,7 @@ fun HomeScreen(
                         .fillMaxWidth()
                         .border(1.dp, ShellBorder, RoundedCornerShape(22.dp)),
                     shape = RoundedCornerShape(22.dp),
-                    color = CatSurface.copy(alpha = 0.82f)
+                    color = CatSurface
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
                         Text(
@@ -1083,8 +1210,8 @@ fun HomeScreen(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(16.dp))
                                         .border(
-                                            width = if (selected) 2.dp else 1.dp,
-                                            color = if (selected) CatOrangeDark else ShellBorder,
+                                            width = if (selected) 1.8.dp else 1.dp,
+                                            color = if (selected) StrongBorder else ShellBorder,
                                             shape = RoundedCornerShape(16.dp)
                                         )
                                         .clickable(role = Role.Button) {
@@ -1104,7 +1231,7 @@ fun HomeScreen(
                                             }
                                         },
                                     shape = RoundedCornerShape(16.dp),
-                                    color = if (selected) WarmAmberSoft else Color.White.copy(alpha = 0.85f)
+                                    color = if (selected) WarmAmberSoft else GhibliWashi
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),

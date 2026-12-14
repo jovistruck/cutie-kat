@@ -17,6 +17,7 @@ This checklist covers everything needed to upload and publish **Furrballs** (`io
 | **Code Shrinking & Resource Shrinking** | Enabled (`isMinifyEnabled = true`, `isShrinkResources = true`) |
 | **Cleartext HTTP Traffic** | Disabled (`network_security_config.xml` + `usesCleartextTraffic="false"`) |
 | **Supported App Locales** | 18 languages declared in `app/src/main/res/xml/locales_config.xml` |
+| **Content & OTA Readiness** | 134 built-in secrets + live OTA feed (`live_secrets` branch), 7 rotating seasonal themes (`remote/seasonal_theme_config.json`), Warm Cosy UI Palette (`#F8F5F0` / `#F2ECE3` / `#FFFDF9`) |
 
 ---
 
@@ -44,14 +45,18 @@ $gradle = "C:\Users\Ari\.gradle\wrapper\dists\gradle-9.6.0-bin\42k10rwplmzkhuboz
 # 1. Run unit tests & lint for both debug and release
 & $gradle testDebugUnitTest lintDebug lintRelease --no-daemon
 
-# 2. Build the signed Play Store Android App Bundle (.aab)
-& $gradle bundleRelease --no-daemon
+# 2. Build the signed Play Store Android App Bundle (.aab) and release APK
+& $gradle bundleRelease assembleRelease --no-daemon
 
 # 3. Verify the .aab signature
 & "C:\Program Files\Android\Android Studio\jbr\bin\jarsigner.exe" -verify -verbose -certs "app\build\outputs\bundle\release\app-release.aab"
 ```
 
-When bumping for future updates, increment both `versionCode` (by `+1`) and `versionName` in `app/build.gradle.kts`.
+### Upcoming Updates Workflow
+- **App binary updates:** Increment `versionCode` (by `+1`) and `versionName` in `app/build.gradle.kts`, re-run `testDebugUnitTest lintDebug lintRelease bundleRelease`, verify with `jarsigner`, and upload the new `app-release.aab` + `mapping.txt` to Google Play Console.
+- **Over-the-air (OTA) content updates (no Play Store binary update needed):**
+  - New secrets: append to `live_secrets.json` on the `live-secrets` branch.
+  - Seasonal theme schedule/overrides: update `remote/seasonal_theme_config.json` on `main`.
 
 ---
 
@@ -92,8 +97,13 @@ https://github.com/jovistruck/cutie-kat/blob/main/PRIVACY_POLICY.md
 
 ## 5. Store Listing Graphic Assets Checklist
 
-Prepare and upload these assets directly in Play Console:
-- **App Icon:** `512 × 512 px` PNG (32-bit, alpha allowed)
-- **Feature Graphic:** `1024 × 500 px` PNG or JPEG
-- **Phone Screenshots:** Minimum 2 screenshots (`16:9` or `9:16`, at least `320 px` min edge) — recommended: Home Screen, Pet Mode, Cat TV Lounge, Secrets Journal.
+Ready-to-upload assets are included in `store_assets/`:
+- **App Icon (`512 × 512 px` PNG):** `store_assets/furrballs_play_store_icon_512.png`
+- **Feature Graphic (`1024 × 500 px` PNG):** `store_assets/furrballs_feature_graphic_1024x500.png`
+- **Phone Screenshots:**
+  - `store_assets/screenshots/01_home_screen.png`
+  - `store_assets/screenshots/02_pet_mode_living_room.png`
+  - `store_assets/screenshots/03_cat_tv_lounge.png`
+  - `store_assets/screenshots/04_secrets_journal.png`
+  - `store_assets/screenshots/05_hide_and_seek.png`
 - **7-inch & 10-inch Tablet Screenshots** (recommended if targeting tablet listings).

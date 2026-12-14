@@ -11,6 +11,10 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.unit.dp
+import com.example.catgames.ui.theme.WarmBorder
+import com.example.catgames.ui.theme.WarmElevatedSurface
+import com.example.catgames.ui.theme.WarmMainBackground
+import com.example.catgames.ui.theme.WarmSecondarySurface
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -41,14 +45,14 @@ data class SeasonalPalette(
 
 fun seasonalPaletteFor(season: SeasonalTheme): SeasonalPalette = when (season) {
     SeasonalTheme.SPRING -> SeasonalPalette(
-        background = Color(0xFFF3F8F2),
-        surface = Color(0xFFFFFFFF),
-        surfaceVariant = Color(0xFFE7F1E5),
+        background = WarmMainBackground,
+        surface = WarmElevatedSurface,
+        surfaceVariant = WarmSecondarySurface,
         primary = Color(0xFF4F9D69),
         primaryDark = Color(0xFF337349),
         secondary = Color(0xFF5D6B58),
         accentSoft = Color(0xFFEAF7EB),
-        border = Color(0xFFCEE0CB),
+        border = WarmBorder,
         badgeContainer = Color(0xFFE1F3E2),
         badgeContent = Color(0xFF214A2E),
         windowSkyDayTop = Color(0xFF5FBBE8),
@@ -60,14 +64,14 @@ fun seasonalPaletteFor(season: SeasonalTheme): SeasonalPalette = when (season) {
         roomWashTint = Color(0xFF81C784).copy(alpha = 0.06f)
     )
     SeasonalTheme.SAKURA_FLOWER -> SeasonalPalette(
-        background = Color(0xFFFCF3F6),
-        surface = Color(0xFFFFFFFF),
-        surfaceVariant = Color(0xFFF7E5EC),
+        background = WarmMainBackground,
+        surface = WarmElevatedSurface,
+        surfaceVariant = WarmSecondarySurface,
         primary = Color(0xFFD66A8B),
         primaryDark = Color(0xFFA84565),
         secondary = Color(0xFF6B535D),
         accentSoft = Color(0xFFFBEAF0),
-        border = Color(0xFFEBCED9),
+        border = WarmBorder,
         badgeContainer = Color(0xFFFCE2EB),
         badgeContent = Color(0xFF69243B),
         windowSkyDayTop = Color(0xFF7CBBE8),
@@ -79,14 +83,14 @@ fun seasonalPaletteFor(season: SeasonalTheme): SeasonalPalette = when (season) {
         roomWashTint = Color(0xFFF48FB1).copy(alpha = 0.08f)
     )
     SeasonalTheme.HOT_SUMMER -> SeasonalPalette(
-        background = Color(0xFFFDF8EE),
-        surface = Color(0xFFFFFFFF),
-        surfaceVariant = Color(0xFFF7EBD3),
+        background = WarmMainBackground,
+        surface = WarmElevatedSurface,
+        surfaceVariant = WarmSecondarySurface,
         primary = Color(0xFFE87A24),
         primaryDark = Color(0xFFB8560C),
         secondary = Color(0xFF5E4A35),
         accentSoft = Color(0xFFFFF3DD),
-        border = Color(0xFFEBDCB9),
+        border = WarmBorder,
         badgeContainer = Color(0xFFFFEDC9),
         badgeContent = Color(0xFF663806),
         windowSkyDayTop = Color(0xFF2A9DF4),
@@ -98,14 +102,14 @@ fun seasonalPaletteFor(season: SeasonalTheme): SeasonalPalette = when (season) {
         roomWashTint = Color(0xFFFFB74D).copy(alpha = 0.08f)
     )
     SeasonalTheme.ROMANTIC_AUTUMN -> SeasonalPalette(
-        background = Color(0xFFF8F1EB),
-        surface = Color(0xFFFFFFFF),
-        surfaceVariant = Color(0xFFEFE1D4),
+        background = WarmMainBackground,
+        surface = WarmElevatedSurface,
+        surfaceVariant = WarmSecondarySurface,
         primary = Color(0xFFC86232),
         primaryDark = Color(0xFF943F18),
         secondary = Color(0xFF5B4136),
         accentSoft = Color(0xFFFBECE2),
-        border = Color(0xFFE2CBB9),
+        border = WarmBorder,
         badgeContainer = Color(0xFFF8DEC9),
         badgeContent = Color(0xFF5B2610),
         windowSkyDayTop = Color(0xFFD9876C),
@@ -117,14 +121,14 @@ fun seasonalPaletteFor(season: SeasonalTheme): SeasonalPalette = when (season) {
         roomWashTint = Color(0xFFE57342).copy(alpha = 0.07f)
     )
     SeasonalTheme.SPOOKY_HALLOWEEN -> SeasonalPalette(
-        background = Color(0xFFF4EFF9),
-        surface = Color(0xFFFFFFFF),
-        surfaceVariant = Color(0xFFE9E0F3),
+        background = WarmMainBackground,
+        surface = WarmElevatedSurface,
+        surfaceVariant = WarmSecondarySurface,
         primary = Color(0xFF7B52AB),
         primaryDark = Color(0xFF53317D),
         secondary = Color(0xFFD97228),
         accentSoft = Color(0xFFF3EAFA),
-        border = Color(0xFFD5C4E8),
+        border = WarmBorder,
         badgeContainer = Color(0xFFEDE2F8),
         badgeContent = Color(0xFF3F2163),
         windowSkyDayTop = Color(0xFF3E356B),
@@ -136,14 +140,14 @@ fun seasonalPaletteFor(season: SeasonalTheme): SeasonalPalette = when (season) {
         roomWashTint = Color(0xFF7E57C2).copy(alpha = 0.08f)
     )
     SeasonalTheme.SNOWY_WINTER -> SeasonalPalette(
-        background = Color(0xFFF1F6FA),
-        surface = Color(0xFFFFFFFF),
-        surfaceVariant = Color(0xFFE2ECF4),
+        background = WarmMainBackground,
+        surface = WarmElevatedSurface,
+        surfaceVariant = WarmSecondarySurface,
         primary = Color(0xFF4B84B4),
         primaryDark = Color(0xFF2E5C85),
         secondary = Color(0xFF4B5C6B),
         accentSoft = Color(0xFFE8F2FA),
-        border = Color(0xFFC7D9E8),
+        border = WarmBorder,
         badgeContainer = Color(0xFFDFEEFA),
         badgeContent = Color(0xFF1E405E),
         windowSkyDayTop = Color(0xFF7EA7C9),
@@ -155,14 +159,14 @@ fun seasonalPaletteFor(season: SeasonalTheme): SeasonalPalette = when (season) {
         roomWashTint = Color(0xFF90CAF9).copy(alpha = 0.07f)
     )
     SeasonalTheme.CHRISTMAS -> SeasonalPalette(
-        background = Color(0xFFF7F4EE),
-        surface = Color(0xFFFFFFFF),
-        surfaceVariant = Color(0xFFEBE4D8),
+        background = WarmMainBackground,
+        surface = WarmElevatedSurface,
+        surfaceVariant = WarmSecondarySurface,
         primary = Color(0xFFC0392B),
         primaryDark = Color(0xFF8F2419),
         secondary = Color(0xFF2D6A4F),
         accentSoft = Color(0xFFF9ECE9),
-        border = Color(0xFFDECBBF),
+        border = WarmBorder,
         badgeContainer = Color(0xFFF8E0DC),
         badgeContent = Color(0xFF691811),
         windowSkyDayTop = Color(0xFF5D89B3),
@@ -468,10 +472,10 @@ fun DrawScope.drawSeasonalHomeBackdrop(
     val dpPx = 1.dp.toPx()
     val palette = seasonalPaletteFor(season)
 
-    // Soft top-to-bottom seasonal sky-linen wash
+    // Soft top-to-bottom seasonal sky-linen wash blending into WarmMainBackground (#F8F5F0)
     drawRect(
         brush = Brush.verticalGradient(
-            colors = listOf(palette.accentSoft.copy(alpha = 0.72f), palette.background),
+            colors = listOf(palette.accentSoft.copy(alpha = 0.26f), palette.background),
             startY = 0f,
             endY = h
         )

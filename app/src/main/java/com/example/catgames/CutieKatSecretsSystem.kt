@@ -27,8 +27,8 @@ enum class SecretRarity(
 ) {
     COMMON(
         label = "Common",
-        badgeColor = Color(0xFF78909C),
-        softSurfaceColor = Color(0xFFECEFF1),
+        badgeColor = Color(0xFF8A7F72),
+        softSurfaceColor = Color(0xFFF2ECE3),
         minSharePercent = 15f,
         maxSharePercent = 35f
     ),
@@ -223,6 +223,7 @@ object SecretIds {
     const val LR_HIDDEN_COMPARTMENT = "lr_hidden_compartment"
     const val LR_GHOST_OF_SOFA = "lr_ghost_of_sofa"
     const val LR_RAINY_LAMP_CUDDLE = "lr_rainy_lamp_cuddle"
+    const val LR_SAKURA_CUSHION_BISCUITS = "lr_sakura_cushion_biscuits"
 
     // ===== BEDROOM (22) =====
     const val BR_UNDER_THE_BED = "br_under_the_bed"
@@ -248,6 +249,7 @@ object SecretIds {
     const val BR_CLOSET_CONQUEROR = "br_closet_conqueror"
     const val BR_DREAM_REALM_VISITOR = "br_dream_realm_visitor"
     const val BR_BEDTIME_MILK = "br_bedtime_milk"
+    const val BR_STARLIT_GREEBLE_WATCH = "br_starlit_greeble_watch"
 
     // ===== GARDEN SUNROOM (22) =====
     const val GS_SUNBATHING_EXPERT = "gs_sunbathing_expert"
@@ -273,6 +275,8 @@ object SecretIds {
     const val GS_GOLDEN_BUTTERFLY = "gs_golden_butterfly"
     const val GS_RAINBOW_BLOOM = "gs_rainbow_bloom"
     const val GS_MOONBEAM_CONSERVATORY = "gs_moonbeam_conservatory"
+    const val GS_SUNLIT_YAWN = "gs_sunlit_yawn"
+    const val GS_SUNBEAM_MOTE_PAWS = "gs_sunbeam_mote_paws"
 
     // ===== CAT PALACE (18) =====
     const val CP_THRONE_TESTER = "cp_throne_tester"
@@ -295,6 +299,7 @@ object SecretIds {
     const val CP_TRUE_RULER = "cp_true_ruler"
     const val CP_MOONLIT_CHANDELIER = "cp_moonlit_chandelier"
     const val CP_SAKURA_COURT_WALTZ = "cp_sakura_court_waltz"
+    const val CP_VELVET_PLAY_BOW = "cp_velvet_play_bow"
 
     // ===== OUTDOOR CATIO (19) =====
     const val OC_SKYWAY_STROLLER = "oc_skyway_stroller"
@@ -316,6 +321,8 @@ object SecretIds {
     const val OC_VISITOR_FROM_STARS = "oc_visitor_from_stars"
     const val OC_CEDAR_NAP_BREEZE = "oc_cedar_nap_breeze"
     const val OC_STARDUST_LOOKOUT = "oc_stardust_lookout"
+    const val OC_LANTERN_TAIL_CHASE = "oc_lantern_tail_chase"
+    const val OC_ROOFTOP_BUNNY_HOPS = "oc_rooftop_bunny_hops"
 
     // ===== GLOBAL / CROSS-ROOM / PERSONALITY (15) =====
     const val GL_HELLO_MEOW = "gl_hello_meow"
@@ -334,6 +341,8 @@ object SecretIds {
     const val GL_PRISMATIC_MIRACLE = "gl_prismatic_miracle"
     const val GL_MIDNIGHT_SNACK = "gl_midnight_snack"
     const val GL_AMBER_SANCTUARY = "gl_amber_sanctuary"
+    const val GL_RAINDROP_KITTY_LOAF = "gl_raindrop_kitty_loaf"
+    const val GL_WHISKER_SUNWASH = "gl_whisker_sunwash"
 }
 
 /**
@@ -628,6 +637,17 @@ object SecretCatalog {
             rewardAffection = 24,
             rewardCoins = 16
         ),
+        SecretDefinition(
+            id = SecretIds.LR_SAKURA_CUSHION_BISCUITS,
+            title = "Sakura Cushion Biscuits",
+            emoji = "🌸",
+            description = "Kneaded soft little biscuits on the plush Living Room cushion while wearing the Yanaka Sakura Bow in warm golden-breeze sunlight.",
+            rarity = SecretRarity.RARE,
+            categories = setOf(SecretCategory.BEHAVIOUR, SecretCategory.OUTFIT, SecretCategory.ROOM),
+            area = SecretArea.LIVING_ROOM,
+            rewardAffection = 26,
+            rewardCoins = 18
+        ),
 
         // =========================================================================
         // BEDROOM SECRETS (22): 5 Common, 7 Uncommon, 4 Rare, 3 Epic, 2 Legendary, 1 Mythical
@@ -896,6 +916,17 @@ object SecretCatalog {
             rewardAffection = 20,
             rewardCoins = 14
         ),
+        SecretDefinition(
+            id = SecretIds.BR_STARLIT_GREEBLE_WATCH,
+            title = "Starlit Greeble Watch",
+            emoji = "😳",
+            description = "Sat wide-eyed facing a darkened Bedroom corner under a starry night sky, intently tracking invisible midnight sprites!",
+            rarity = SecretRarity.RARE,
+            categories = setOf(SecretCategory.BEHAVIOUR, SecretCategory.ROOM, SecretCategory.EASTER_EGG),
+            area = SecretArea.BEDROOM,
+            rewardAffection = 24,
+            rewardCoins = 16
+        ),
 
         // =========================================================================
         // GARDEN SUNROOM SECRETS (22): 5 Common, 7 Uncommon, 4 Rare, 3 Epic, 2 Legendary, 1 Mythical
@@ -1162,6 +1193,28 @@ object SecretCatalog {
             rewardAffection = 26,
             rewardCoins = 18
         ),
+        SecretDefinition(
+            id = SecretIds.GS_SUNLIT_YAWN,
+            title = "Sunlit Conservatory Yawn",
+            emoji = "🥱",
+            description = "Stretched out among the potted greenery in the Garden Sunroom for a huge, cozy afternoon yawn bathed in Yanaka Golden Hour light!",
+            rarity = SecretRarity.UNCOMMON,
+            categories = setOf(SecretCategory.BEHAVIOUR, SecretCategory.ROOM, SecretCategory.SEASONAL),
+            area = SecretArea.GARDEN_SUNROOM,
+            rewardAffection = 20,
+            rewardCoins = 14
+        ),
+        SecretDefinition(
+            id = SecretIds.GS_SUNBEAM_MOTE_PAWS,
+            title = "Sunbeam Mote Paws",
+            emoji = "✨",
+            description = "Batted playfully with soft paws at golden dust motes drifting through the daytime Garden Sunroom sunbeams!",
+            rarity = SecretRarity.UNCOMMON,
+            categories = setOf(SecretCategory.BEHAVIOUR, SecretCategory.ROOM, SecretCategory.SEASONAL),
+            area = SecretArea.GARDEN_SUNROOM,
+            rewardAffection = 20,
+            rewardCoins = 14
+        ),
 
         // =========================================================================
         // CAT PALACE SECRETS (18): 4 Common, 6 Uncommon, 3 Rare, 2 Epic, 2 Legendary, 1 Mythical
@@ -1397,6 +1450,17 @@ object SecretCatalog {
             rewardAffection = 34,
             rewardCoins = 22
         ),
+        SecretDefinition(
+            id = SecretIds.CP_VELVET_PLAY_BOW,
+            title = "Velvet Court Play Bow",
+            emoji = "🎀",
+            description = "Dropped into a playful front-paw bow on the plush velvet carpet beneath the glowing Grand Cat Palace chandelier, puff-tail wagging like a royal court jester!",
+            rarity = SecretRarity.UNCOMMON,
+            categories = setOf(SecretCategory.BEHAVIOUR, SecretCategory.ROOM),
+            area = SecretArea.CAT_PALACE,
+            rewardAffection = 20,
+            rewardCoins = 14
+        ),
 
         // =========================================================================
         // OUTDOOR CATIO SECRETS (19): 5 Common, 5 Uncommon, 4 Rare, 2 Epic, 2 Legendary, 1 Mythical
@@ -1613,6 +1677,28 @@ object SecretCatalog {
             rewardAffection = 26,
             rewardCoins = 18
         ),
+        SecretDefinition(
+            id = SecretIds.OC_LANTERN_TAIL_CHASE,
+            title = "Lantern-Lit Tail Chase",
+            emoji = "🏮",
+            description = "Spun in joyful circles chasing her own fluffy tail beside the glowing solar lantern on the Outdoor Catio under a starry night sky!",
+            rarity = SecretRarity.RARE,
+            categories = setOf(SecretCategory.BEHAVIOUR, SecretCategory.ROOM, SecretCategory.EVENT),
+            area = SecretArea.OUTDOOR_CATIO,
+            rewardAffection = 24,
+            rewardCoins = 16
+        ),
+        SecretDefinition(
+            id = SecretIds.OC_ROOFTOP_BUNNY_HOPS,
+            title = "Rooftop Bunny Hops",
+            emoji = "🐇",
+            description = "Bounced across the sunny Outdoor Catio cedar deck in springy little bunny-hops of pure joy beneath a fresh daytime breeze!",
+            rarity = SecretRarity.UNCOMMON,
+            categories = setOf(SecretCategory.BEHAVIOUR, SecretCategory.ROOM, SecretCategory.SEASONAL),
+            area = SecretArea.OUTDOOR_CATIO,
+            rewardAffection = 20,
+            rewardCoins = 14
+        ),
 
         // =========================================================================
         // GLOBAL / CROSS-ROOM / PERSONALITY SECRETS (15)
@@ -1808,6 +1894,28 @@ object SecretCatalog {
             area = SecretArea.GLOBAL,
             rewardAffection = 24,
             rewardCoins = 16
+        ),
+        SecretDefinition(
+            id = SecretIds.GL_RAINDROP_KITTY_LOAF,
+            title = "Raindrop Kitty Loaf",
+            emoji = "🍞",
+            description = "Tucked all four paws into a toasty, contented kitty loaf inside today's Daily Favorite Room while soft Yanaka rain pattered outside.",
+            rarity = SecretRarity.UNCOMMON,
+            categories = setOf(SecretCategory.BEHAVIOUR, SecretCategory.ROOM, SecretCategory.SEASONAL),
+            area = SecretArea.GLOBAL,
+            rewardAffection = 20,
+            rewardCoins = 14
+        ),
+        SecretDefinition(
+            id = SecretIds.GL_WHISKER_SUNWASH,
+            title = "Whisker Sunwash",
+            emoji = "🧼",
+            description = "Tidied her ears and whiskers with gentle paw-licks inside today's Daily Favorite Room beneath a sunlit daytime Yanaka breeze!",
+            rarity = SecretRarity.UNCOMMON,
+            categories = setOf(SecretCategory.BEHAVIOUR, SecretCategory.ROOM, SecretCategory.SEASONAL),
+            area = SecretArea.GLOBAL,
+            rewardAffection = 20,
+            rewardCoins = 14
         )
     )
 
@@ -2541,6 +2649,16 @@ object SecretEngine {
                 if (action == PetAction.RAINBOW_ZOOMIES && ctx.weather == WorldWeather.FULL_MOON) {
                     tryUnlock(SecretIds.GL_MOONLIGHT_ZOOMIES)
                 }
+                if (action == PetAction.CAT_LOAF && ctx.weather == WorldWeather.GENTLE_RAIN && ctx.isDailyFavoriteRoom) {
+                    tryUnlock(SecretIds.GL_RAINDROP_KITTY_LOAF)
+                }
+                if (action == PetAction.GROOM_PAW &&
+                    ctx.weather == WorldWeather.SUNNY_BREEZE &&
+                    !ctx.isWindowNight &&
+                    ctx.isDailyFavoriteRoom
+                ) {
+                    tryUnlock(SecretIds.GL_WHISKER_SUNWASH)
+                }
 
                 // Room-specific triggers
                 when (ctx.room) {
@@ -2622,6 +2740,12 @@ object SecretEngine {
                         ) {
                             tryUnlock(SecretIds.LR_KING_OF_LIVING_ROOM)
                         }
+                        if (action == PetAction.KNEADING &&
+                            ctx.equippedAccessory == CatAccessory.SAKURA_RIBBON &&
+                            (ctx.weather == WorldWeather.SUNNY_BREEZE || ctx.weather == WorldWeather.GOLDEN_HOUR)
+                        ) {
+                            tryUnlock(SecretIds.LR_SAKURA_CUSHION_BISCUITS)
+                        }
                     }
 
                     HouseRoom.SUNNY_BEDROOM -> {
@@ -2683,6 +2807,9 @@ object SecretEngine {
                         }
                         if (action == PetAction.FEED_MILK && ctx.isLampOn && ctx.isNightSky) {
                             tryUnlock(SecretIds.BR_BEDTIME_MILK)
+                        }
+                        if (action == PetAction.STARE_AT_NOTHING && !ctx.isLampOn && ctx.isNightSky) {
+                            tryUnlock(SecretIds.BR_STARLIT_GREEBLE_WATCH)
                         }
                     }
 
@@ -2753,6 +2880,15 @@ object SecretEngine {
                         ) {
                             tryUnlock(SecretIds.GS_RAINBOW_BLOOM)
                         }
+                        if (action == PetAction.BIG_YAWN && ctx.weather == WorldWeather.GOLDEN_HOUR) {
+                            tryUnlock(SecretIds.GS_SUNLIT_YAWN)
+                        }
+                        if (action == PetAction.PAW_AIR &&
+                            ctx.weather == WorldWeather.SUNNY_BREEZE &&
+                            !ctx.isWindowNight
+                        ) {
+                            tryUnlock(SecretIds.GS_SUNBEAM_MOTE_PAWS)
+                        }
                     }
 
                     HouseRoom.ROYAL_CASTLE -> {
@@ -2804,6 +2940,9 @@ object SecretEngine {
                             ctx.isLampOn
                         ) {
                             tryUnlock(SecretIds.CP_SAKURA_COURT_WALTZ)
+                        }
+                        if (action == PetAction.PLAY_BOW && ctx.isLampOn) {
+                            tryUnlock(SecretIds.CP_VELVET_PLAY_BOW)
                         }
                     }
 
@@ -2866,6 +3005,15 @@ object SecretEngine {
                             ctx.weather == WorldWeather.SUNNY_BREEZE
                         ) {
                             tryUnlock(SecretIds.OC_CEDAR_NAP_BREEZE)
+                        }
+                        if (action == PetAction.TAIL_CHASE && ctx.isLampOn && ctx.isNightSky) {
+                            tryUnlock(SecretIds.OC_LANTERN_TAIL_CHASE)
+                        }
+                        if (action == PetAction.EXCITED_HOP &&
+                            ctx.weather == WorldWeather.SUNNY_BREEZE &&
+                            !ctx.isNightSky
+                        ) {
+                            tryUnlock(SecretIds.OC_ROOFTOP_BUNNY_HOPS)
                         }
                     }
                 }

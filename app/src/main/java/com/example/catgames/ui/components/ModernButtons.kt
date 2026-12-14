@@ -64,7 +64,10 @@ import com.example.catgames.ui.theme.CatOrangeDark
 import com.example.catgames.ui.theme.CatSurface
 import com.example.catgames.ui.theme.GhibliGold
 import com.example.catgames.ui.theme.GhibliWashi
+import com.example.catgames.ui.theme.MutedSlateText
+import com.example.catgames.ui.theme.MutedText
 import com.example.catgames.ui.theme.ShellBorder
+import com.example.catgames.ui.theme.StrongBorder
 
 private fun Color.blendWith(other: Color, ratio: Float): Color {
     val t = ratio.coerceIn(0f, 1f)
@@ -88,7 +91,7 @@ fun ModernPrimaryButton(
     enabled: Boolean = true,
     accentStart: Color = CatOrange,
     accentEnd: Color = CatOrangeDark,
-    contentColor: Color = Color.White,
+    contentColor: Color = GhibliWashi,
     height: Dp = 46.dp,
     fontSize: TextUnit = 14.sp,
     shape: Shape = RoundedCornerShape(16.dp),
@@ -124,9 +127,9 @@ fun ModernPrimaryButton(
     )
     val topColor by animateColorAsState(
         targetValue = when {
-            !enabled -> Color(0xFFD5CBBF)
-            isPressed -> accentStart.blendWith(Color.Black, 0.12f)
-            isHovered -> accentStart.blendWith(Color.White, 0.10f)
+            !enabled -> CatSurface
+            isPressed -> accentStart.blendWith(CatBrownText, 0.12f)
+            isHovered -> accentStart.blendWith(GhibliWashi, 0.10f)
             else -> accentStart
         },
         animationSpec = tween(130),
@@ -134,18 +137,18 @@ fun ModernPrimaryButton(
     )
     val bottomColor by animateColorAsState(
         targetValue = when {
-            !enabled -> Color(0xFFC5B9AC)
-            isPressed -> accentEnd.blendWith(Color.Black, 0.12f)
-            isHovered -> accentEnd.blendWith(Color.White, 0.06f)
+            !enabled -> ShellBorder
+            isPressed -> accentEnd.blendWith(CatBrownText, 0.12f)
+            isHovered -> accentEnd.blendWith(GhibliWashi, 0.06f)
             else -> accentEnd
         },
         animationSpec = tween(130),
         label = "primaryBottomColor"
     )
     val borderColor = when {
-        isFocused -> CatBrownText
-        enabled -> Color.White.copy(alpha = 0.28f)
-        else -> Color.Transparent
+        isFocused -> StrongBorder
+        enabled -> GhibliWashi.copy(alpha = 0.28f)
+        else -> ShellBorder
     }
 
     Surface(
@@ -164,7 +167,7 @@ fun ModernPrimaryButton(
             .semantics { contentDescription = text }
             .clickable(
                 interactionSource = interactionSource,
-                indication = ripple(color = Color.White),
+                indication = ripple(color = GhibliWashi),
                 enabled = enabled,
                 role = Role.Button,
                 onClick = onClick
@@ -184,7 +187,7 @@ fun ModernPrimaryButton(
                 fontSize = fontSize,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 0.2.sp,
-                color = if (enabled) contentColor else CatBrownText.copy(alpha = 0.45f),
+                color = if (enabled) contentColor else MutedText,
                 textAlign = TextAlign.Center,
                 maxLines = 2,
                 lineHeight = (fontSize.value + 4f).sp,
@@ -233,7 +236,7 @@ fun ModernSecondaryButton(
         targetValue = when {
             !enabled -> containerColor.copy(alpha = 0.50f)
             isPressed -> containerColor.blendWith(CatOrange, 0.14f)
-            isHovered -> containerColor.blendWith(Color.White, 0.25f)
+            isHovered -> containerColor.blendWith(GhibliWashi, 0.25f)
             else -> containerColor
         },
         animationSpec = tween(130),
@@ -260,8 +263,8 @@ fun ModernSecondaryButton(
             .defaultMinSize(minHeight = height)
             .clip(shape)
             .border(
-                width = if (isFocused) 2.2.dp else 1.25.dp,
-                color = if (isFocused) CatOrangeDark else borderColor,
+                width = if (isFocused) 2.2.dp else 1.dp,
+                color = if (isFocused) StrongBorder else borderColor,
                 shape = shape
             )
             .semantics { contentDescription = text }
@@ -332,7 +335,7 @@ fun ModernTopNavButton(
         targetValue = when {
             !enabled -> containerColor.copy(alpha = 0.6f)
             isPressed -> containerColor.blendWith(CatOrange, 0.16f)
-            isHovered -> containerColor.blendWith(Color.White, 0.22f)
+            isHovered -> containerColor.blendWith(GhibliWashi, 0.22f)
             else -> containerColor
         },
         animationSpec = tween(130),
@@ -367,13 +370,12 @@ fun ModernTopNavButton(
                 .clip(shape)
                 .border(
                     width = when {
-                        isFocused -> 2.2.dp
+                        isFocused -> 2.dp
                         isActive -> 1.8.dp
-                        else -> 1.1.dp
+                        else -> 1.dp
                     },
                     color = when {
-                        isFocused -> CatOrangeDark
-                        isActive -> CatOrange
+                        isFocused || isActive -> StrongBorder
                         else -> accentBorderColor
                     },
                     shape = shape
@@ -408,7 +410,7 @@ fun ModernTopNavButton(
             fontSize = 10.sp,
             fontWeight = FontWeight.SemiBold,
             letterSpacing = 0.1.sp,
-            color = CatBrownText.copy(alpha = 0.90f),
+            color = if (isActive) CatBrownText else MutedSlateText,
             textAlign = TextAlign.Center,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -452,7 +454,7 @@ fun ModernTopPillButton(
         targetValue = when {
             !enabled -> containerColor.copy(alpha = 0.6f)
             isPressed -> containerColor.blendWith(CatOrange, 0.14f)
-            isHovered -> containerColor.blendWith(Color.White, 0.25f)
+            isHovered -> containerColor.blendWith(GhibliWashi, 0.25f)
             else -> containerColor
         },
         animationSpec = tween(130),
@@ -480,8 +482,8 @@ fun ModernTopPillButton(
             .defaultMinSize(minHeight = 38.dp)
             .clip(shape)
             .border(
-                width = if (isFocused) 2.2.dp else 1.2.dp,
-                color = if (isFocused) CatOrangeDark else borderColor,
+                width = if (isFocused) 2.dp else 1.dp,
+                color = if (isFocused) StrongBorder else borderColor,
                 shape = shape
             )
             .semantics { contentDescription = text }
@@ -535,9 +537,9 @@ fun ModernFilterChip(
     enabled: Boolean = true,
     selectedContainerColor: Color = CatOrange,
     unselectedContainerColor: Color = GhibliWashi,
-    selectedContentColor: Color = Color.White,
+    selectedContentColor: Color = GhibliWashi,
     unselectedContentColor: Color = CatBrownText,
-    unselectedBorderColor: Color = CatBrownText.copy(alpha = 0.14f),
+    unselectedBorderColor: Color = ShellBorder,
     fontSize: TextUnit = 12.sp,
     horizontalPadding: Dp = 13.dp,
     verticalPadding: Dp = 7.dp,
@@ -565,8 +567,8 @@ fun ModernFilterChip(
     val bgColor by animateColorAsState(
         targetValue = when {
             !enabled -> baseBg.copy(alpha = 0.5f)
-            isPressed -> baseBg.blendWith(if (selected) Color.Black else CatOrange, 0.12f)
-            isHovered -> baseBg.blendWith(Color.White, 0.14f)
+            isPressed -> baseBg.blendWith(if (selected) CatBrownText else CatOrange, 0.12f)
+            isHovered -> baseBg.blendWith(GhibliWashi, 0.14f)
             else -> baseBg
         },
         animationSpec = tween(150),
@@ -600,12 +602,11 @@ fun ModernFilterChip(
             .border(
                 width = when {
                     isFocused -> 2.dp
-                    selected -> 1.dp
+                    selected -> 1.5.dp
                     else -> 1.dp
                 },
                 color = when {
-                    isFocused -> CatBrownText
-                    selected -> Color.White.copy(alpha = 0.25f)
+                    isFocused || selected -> StrongBorder
                     else -> unselectedBorderColor
                 },
                 shape = shape
@@ -616,7 +617,7 @@ fun ModernFilterChip(
             }
             .clickable(
                 interactionSource = interactionSource,
-                indication = ripple(color = if (selected) Color.White else CatOrange),
+                indication = ripple(color = if (selected) GhibliWashi else CatOrange),
                 enabled = enabled,
                 role = Role.Button,
                 onClick = onClick
@@ -686,9 +687,9 @@ fun ModernCareDockButton(
         targetValue = when {
             isSelected -> CatOrange
             !enabled -> CatCream.copy(alpha = 0.72f)
-            isPressed -> CatCream.blendWith(CatOrange, 0.14f)
-            isHovered -> GhibliWashi
-            else -> CatCream
+            isPressed -> GhibliWashi.blendWith(CatOrange, 0.12f)
+            isHovered -> GhibliWashi.blendWith(CatCream, 0.30f)
+            else -> GhibliWashi
         },
         animationSpec = tween(150),
         label = "careBg"
@@ -718,12 +719,11 @@ fun ModernCareDockButton(
             .border(
                 width = when {
                     isFocused -> 2.dp
-                    isSelected -> 1.5.dp
+                    isSelected -> 1.6.dp
                     else -> 1.dp
                 },
                 color = when {
-                    isFocused -> CatBrownText
-                    isSelected -> CatOrangeDark
+                    isFocused || isSelected -> StrongBorder
                     else -> ShellBorder
                 },
                 shape = shape
@@ -734,7 +734,7 @@ fun ModernCareDockButton(
             }
             .clickable(
                 interactionSource = interactionSource,
-                indication = ripple(color = if (isSelected) Color.White else CatOrange),
+                indication = ripple(color = if (isSelected) GhibliWashi else CatOrange),
                 enabled = enabled,
                 role = Role.Button,
                 onClick = onClick
@@ -751,7 +751,7 @@ fun ModernCareDockButton(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = if (isSelected) Color.White else CatBrownText,
+                tint = if (isSelected) GhibliWashi else CatBrownText,
                 modifier = Modifier.size(21.dp)
             )
             Spacer(modifier = Modifier.height(3.dp))
@@ -761,7 +761,7 @@ fun ModernCareDockButton(
                 lineHeight = 11.sp,
                 fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Bold,
                 letterSpacing = 0.1.sp,
-                color = if (isSelected) Color.White else CatBrownText,
+                color = if (isSelected) GhibliWashi else CatBrownText,
                 textAlign = TextAlign.Center,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
@@ -802,7 +802,7 @@ fun ModernModeCardButton(
     val bgColor by animateColorAsState(
         targetValue = when {
             isPressed -> GhibliWashi.blendWith(accentColor, 0.08f)
-            isHovered -> Color.White
+            isHovered -> GhibliWashi
             else -> GhibliWashi
         },
         animationSpec = tween(140),
@@ -828,8 +828,8 @@ fun ModernModeCardButton(
             }
             .clip(shape)
             .border(
-                width = if (isFocused) 2.5.dp else 1.2.dp,
-                color = if (isFocused) accentColor else ShellBorder,
+                width = if (isFocused) 2.dp else 1.dp,
+                color = if (isFocused) StrongBorder else ShellBorder,
                 shape = shape
             )
             .semantics { contentDescription = title }
@@ -885,7 +885,7 @@ fun ModernModeCardButton(
                     text = subtitle,
                     fontSize = 12.5.sp,
                     lineHeight = 17.sp,
-                    color = CatBrownText.copy(alpha = 0.74f)
+                    color = MutedSlateText
                 )
             }
             Spacer(modifier = Modifier.width(8.dp))

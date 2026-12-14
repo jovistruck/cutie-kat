@@ -63,6 +63,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -88,7 +91,10 @@ import com.example.catgames.ui.theme.GhibliMatchaSoft
 import com.example.catgames.ui.theme.GhibliSakura
 import com.example.catgames.ui.theme.GhibliSakuraSoft
 import com.example.catgames.ui.theme.GhibliWashi
+import com.example.catgames.ui.theme.MutedSlateText
+import com.example.catgames.ui.theme.MutedText
 import com.example.catgames.ui.theme.ShellBorder
+import com.example.catgames.ui.theme.StrongBorder
 import com.example.catgames.ui.theme.WarmAmberSoft
 import kotlinx.coroutines.delay
 import kotlin.math.PI
@@ -130,14 +136,14 @@ fun UndiscoveredSilhouetteIcon(modifier: Modifier = Modifier, size: Dp = 42.dp) 
         modifier = modifier
             .size(size)
             .clip(CircleShape)
-            .background(Color(0xFFE5DDD0))
-            .border(1.5.dp, Color(0xFFBDB3A3), CircleShape),
+            .background(CatSurface)
+            .border(1.5.dp, StrongBorder, CircleShape),
         contentAlignment = Alignment.Center
     ) {
         Canvas(modifier = Modifier.fillMaxSize().padding(6.dp)) {
             val w = this.size.width
             val h = this.size.height
-            val silColor = Color(0xFF6B6258)
+            val silColor = MutedSlateText
 
             // Silhouetted cat ears
             val leftEar = Path().apply {
@@ -165,7 +171,7 @@ fun UndiscoveredSilhouetteIcon(modifier: Modifier = Modifier, size: Dp = 42.dp) 
             text = "?",
             fontSize = 15.sp,
             fontWeight = FontWeight.ExtraBold,
-            color = Color(0xFFF6F1E7),
+            color = CatCream,
             modifier = Modifier.padding(top = 5.dp)
         )
     }
@@ -204,7 +210,7 @@ fun SecretRarityBadge(
             text = if (rarity.isPrismatic) "✦ $rarityText" else rarityText,
             fontSize = if (compact) 9.sp else 10.sp,
             fontWeight = FontWeight.ExtraBold,
-            color = Color.White,
+            color = GhibliWashi,
             maxLines = 1
         )
     }
@@ -255,6 +261,8 @@ fun CutieKatJournalDialog(
     val bondLevel = CutieKatProgression.bondLevelFromXp(affectionXp)
     val bondProgress = CutieKatProgression.bondProgressInLevel(affectionXp)
     val bondTitle = strings.bondTitle(bondLevel)
+    val xpInLevel = CutieKatProgression.xpIntoCurrentLevel(affectionXp)
+    val xpForNext = CutieKatProgression.xpNeededForNextLevel(affectionXp)
     val favoriteToy = remember(toyUsageCounts) {
         CutieKatProgression.favoriteToyFromCounts(toyUsageCounts)
     }
@@ -299,9 +307,9 @@ fun CutieKatJournalDialog(
                 .fillMaxWidth(0.94f)
                 .fillMaxHeight(0.88f)
                 .clip(RoundedCornerShape(28.dp))
-                .border(2.dp, ShellBorder, RoundedCornerShape(28.dp)),
+                .border(1.5.dp, ShellBorder, RoundedCornerShape(28.dp)),
             shape = RoundedCornerShape(28.dp),
-            color = GhibliWashi
+            color = CatSurface
         ) {
             Column(
                 modifier = Modifier
@@ -336,27 +344,54 @@ fun CutieKatJournalDialog(
                         )
                     }
                     Spacer(modifier = Modifier.width(8.dp))
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = WarmAmberSoft
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = WarmAmberSoft
                         ) {
-                            Icon(
-                                imageVector = AppIcons.Coins,
-                                contentDescription = null,
-                                tint = GhibliGold,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Text(
-                                text = strings.formatNumber(pawCoins),
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 13.sp,
-                                color = CatBrownText
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = AppIcons.Coins,
+                                    contentDescription = null,
+                                    tint = GhibliGold,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = strings.formatNumber(pawCoins),
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 13.sp,
+                                    color = CatBrownText
+                                )
+                            }
+                        }
+                        Surface(
+                            shape = CircleShape,
+                            color = GhibliWashi,
+                            modifier = Modifier
+                                .size(38.dp)
+                                .border(1.dp, ShellBorder, CircleShape)
+                                .clip(CircleShape)
+                                .semantics { contentDescription = strings["common.close"] }
+                                .clickable(role = Role.Button) {
+                                    CatSoundEngine.playJournalClose()
+                                    onDismiss()
+                                }
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = AppIcons.Close,
+                                    contentDescription = null,
+                                    tint = CatBrownText,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -465,6 +500,25 @@ fun CutieKatJournalDialog(
                                         .clip(RoundedCornerShape(4.dp))
                                 )
                                 Text(
+                                    text = if (bondLevel >= CutieKatProgression.MAX_BOND_LEVEL) {
+                                        strings.format(
+                                            "journal.max_level_reached",
+                                            "xp" to strings.formatNumber(affectionXp)
+                                        )
+                                    } else {
+                                        strings.format(
+                                            "journal.xp_to_next_level",
+                                            "current" to strings.formatNumber(xpInLevel),
+                                            "needed" to strings.formatNumber(xpForNext),
+                                            "next" to strings.formatNumber(bondLevel + 1)
+                                        )
+                                    },
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = CatOrangeDark,
+                                    modifier = Modifier.padding(top = 4.dp)
+                                )
+                                Text(
                                     text = strings.format(
                                         "journal.affection_secrets_line",
                                         "xp" to strings.formatNumber(affectionXp),
@@ -472,16 +526,18 @@ fun CutieKatJournalDialog(
                                         "total" to strings.formatNumber(secretSummary.totalCount)
                                     ),
                                     fontSize = 11.sp,
-                                    color = CatBrownText.copy(alpha = 0.72f),
-                                    modifier = Modifier.padding(top = 3.dp)
+                                    color = MutedSlateText,
+                                    modifier = Modifier.padding(top = 2.dp)
                                 )
 
                                 Spacer(modifier = Modifier.height(10.dp))
 
                                 Surface(
                                     shape = RoundedCornerShape(16.dp),
-                                    color = GhibliMatchaSoft,
-                                    modifier = Modifier.fillMaxWidth()
+                                    color = GhibliWashi,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .border(1.dp, ShellBorder, RoundedCornerShape(16.dp))
                                 ) {
                                     Column(modifier = Modifier.padding(12.dp)) {
                                         Row(
@@ -510,7 +566,7 @@ fun CutieKatJournalDialog(
                                         Text(
                                             text = stripUiEmojis(strings.moodHint(sessionMood)),
                                             fontSize = 12.sp,
-                                            color = CatBrownText.copy(alpha = 0.80f)
+                                            color = MutedSlateText
                                         )
                                         Spacer(modifier = Modifier.height(6.dp))
                                         Row(
@@ -601,13 +657,14 @@ fun CutieKatJournalDialog(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(16.dp))
+                                        .border(1.dp, ShellBorder, RoundedCornerShape(16.dp))
                                         .clickable {
                                             CatSoundEngine.playSleepAmbienceCue()
                                             onTriggerSpecialReaction(PetAction.LAP_NAP)
                                             onDismiss()
                                         },
                                     shape = RoundedCornerShape(16.dp),
-                                    color = GhibliSakuraSoft
+                                    color = GhibliWashi
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(12.dp),
@@ -624,7 +681,7 @@ fun CutieKatJournalDialog(
                                             Text(
                                                 text = strings["journal.lap_nap_subtitle"],
                                                 fontSize = 11.sp,
-                                                color = CatBrownText.copy(alpha = 0.75f)
+                                                color = MutedSlateText
                                             )
                                         }
                                         Text(
@@ -647,7 +704,7 @@ fun CutieKatJournalDialog(
                                 Text(
                                     text = strings.format("journal.wardrobe_subtitle", "name" to displayName),
                                     fontSize = 12.sp,
-                                    color = CatBrownText.copy(alpha = 0.8f),
+                                    color = MutedSlateText,
                                     modifier = Modifier.padding(bottom = 6.dp)
                                 )
                                 CatAccessory.entries.forEach { acc ->
@@ -664,8 +721,8 @@ fun CutieKatJournalDialog(
                                             .padding(vertical = 4.dp)
                                             .clip(RoundedCornerShape(16.dp))
                                             .border(
-                                                width = if (isEquipped) 2.dp else 0.dp,
-                                                color = if (isEquipped) CatOrange else Color.Transparent,
+                                                width = if (isEquipped) 2.dp else 1.dp,
+                                                color = if (isEquipped) StrongBorder else ShellBorder,
                                                 shape = RoundedCornerShape(16.dp)
                                             )
                                             .clickable {
@@ -689,7 +746,7 @@ fun CutieKatJournalDialog(
                                                 }
                                             },
                                         shape = RoundedCornerShape(16.dp),
-                                        color = CatSurface
+                                        color = GhibliWashi
                                     ) {
                                         Row(
                                             modifier = Modifier.padding(12.dp),
@@ -697,7 +754,7 @@ fun CutieKatJournalDialog(
                                         ) {
                                             Surface(
                                                 shape = RoundedCornerShape(12.dp),
-                                                color = Color.White.copy(alpha = 0.72f),
+                                                color = CatSurface,
                                                 modifier = Modifier.size(38.dp)
                                             ) {
                                                 Box(contentAlignment = Alignment.Center) {
@@ -720,7 +777,7 @@ fun CutieKatJournalDialog(
                                                 Text(
                                                     text = stripUiEmojis(strings.accessorySubtitle(acc)),
                                                     fontSize = 11.sp,
-                                                    color = CatBrownText.copy(alpha = 0.75f)
+                                                    color = MutedSlateText
                                                 )
                                             }
                                             if (isEquipped || isUnlocked) {
@@ -769,9 +826,9 @@ fun CutieKatJournalDialog(
                                     Surface(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .border(1.5.dp, GhibliGold.copy(alpha = 0.45f), RoundedCornerShape(18.dp)),
+                                            .border(1.dp, ShellBorder, RoundedCornerShape(18.dp)),
                                         shape = RoundedCornerShape(18.dp),
-                                        color = CatSurface
+                                        color = GhibliWashi
                                     ) {
                                         Column(modifier = Modifier.padding(12.dp)) {
                                             Row(
@@ -812,7 +869,7 @@ fun CutieKatJournalDialog(
                                                     } else 0f
                                                 },
                                                 color = CatOrange,
-                                                trackColor = Color(0xFFEBE2D3),
+                                                trackColor = CatSurface,
                                                 modifier = Modifier
                                                     .fillMaxWidth()
                                                     .height(8.dp)
@@ -833,13 +890,13 @@ fun CutieKatJournalDialog(
                                                     ),
                                                     fontSize = 11.sp,
                                                     fontWeight = FontWeight.Bold,
-                                                    color = CatBrownText.copy(alpha = 0.78f)
+                                                    color = MutedSlateText
                                                 )
                                                 Text(
                                                     text = strings["journal.explore_hint"],
                                                     fontSize = 10.sp,
                                                     fontWeight = FontWeight.Medium,
-                                                    color = CatBrownText.copy(alpha = 0.65f)
+                                                    color = MutedText
                                                 )
                                             }
                                         }
@@ -914,7 +971,7 @@ fun CutieKatJournalDialog(
                                                                     strings.formatDateTime(it.discoveredAtMillis)
                                                                 } ?: strings["journal.discovered_fallback"],
                                                                 fontSize = 9.sp,
-                                                                color = CatBrownText.copy(alpha = 0.68f),
+                                                                color = MutedSlateText,
                                                                 maxLines = 1,
                                                                 overflow = TextOverflow.Ellipsis
                                                             )
@@ -976,18 +1033,23 @@ fun CutieKatJournalDialog(
                                             Surface(
                                                 modifier = Modifier
                                                     .clip(RoundedCornerShape(10.dp))
+                                                    .border(
+                                                        width = 1.dp,
+                                                        color = if (allRaritiesSelected) StrongBorder else ShellBorder,
+                                                        shape = RoundedCornerShape(10.dp)
+                                                    )
                                                     .clickable {
                                                         CatSoundEngine.playSoftPop()
                                                         rarityFilter = null
                                                     },
                                                 shape = RoundedCornerShape(10.dp),
-                                                color = if (allRaritiesSelected) CatBrownText else CatCream
+                                                color = if (allRaritiesSelected) CatBrownText else GhibliWashi
                                             ) {
                                                 Text(
                                                     text = strings["journal.all_tiers"],
                                                     fontSize = 10.sp,
                                                     fontWeight = FontWeight.Bold,
-                                                    color = if (allRaritiesSelected) Color.White else CatBrownText,
+                                                    color = if (allRaritiesSelected) GhibliWashi else CatBrownText,
                                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                                 )
                                             }
@@ -1030,7 +1092,7 @@ fun CutieKatJournalDialog(
                                                         ),
                                                         fontSize = 10.sp,
                                                         fontWeight = FontWeight.ExtraBold,
-                                                        color = if (selected) Color.White else CatBrownText
+                                                        color = if (selected) GhibliWashi else CatBrownText
                                                     )
                                                 }
                                             }
@@ -1049,7 +1111,7 @@ fun CutieKatJournalDialog(
                                                 text = strings["journal.all_categories"],
                                                 selected = allCatsSelected,
                                                 selectedContainerColor = CatBrownText,
-                                                unselectedContainerColor = CatCream,
+                                                unselectedContainerColor = GhibliWashi,
                                                 fontSize = 10.sp,
                                                 horizontalPadding = 9.dp,
                                                 verticalPadding = 5.dp,
@@ -1071,7 +1133,7 @@ fun CutieKatJournalDialog(
                                                         )
                                                     ),
                                                     selected = selected,
-                                                    unselectedContainerColor = CatCream,
+                                                    unselectedContainerColor = GhibliWashi,
                                                     fontSize = 10.sp,
                                                     horizontalPadding = 9.dp,
                                                     verticalPadding = 5.dp,
@@ -1091,7 +1153,7 @@ fun CutieKatJournalDialog(
                                             Text(
                                                 text = strings["journal.spoiler_safe_notice"],
                                                 fontSize = 10.sp,
-                                                color = CatBrownText.copy(alpha = 0.70f),
+                                                color = MutedSlateText,
                                                 modifier = Modifier.padding(horizontal = 2.dp)
                                             )
                                         }
@@ -1118,8 +1180,10 @@ fun CutieKatJournalDialog(
                                     item(key = "empty_filter") {
                                         Surface(
                                             shape = RoundedCornerShape(16.dp),
-                                            color = CatCream,
-                                            modifier = Modifier.fillMaxWidth()
+                                            color = GhibliWashi,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .border(1.dp, ShellBorder, RoundedCornerShape(16.dp))
                                         ) {
                                             Column(
                                                 modifier = Modifier.padding(16.dp),
@@ -1142,7 +1206,7 @@ fun CutieKatJournalDialog(
                                                 Text(
                                                     text = strings["journal.empty_filter_subtitle"],
                                                     fontSize = 11.sp,
-                                                    color = CatBrownText.copy(alpha = 0.72f),
+                                                    color = MutedSlateText,
                                                     textAlign = TextAlign.Center
                                                 )
                                             }
@@ -1189,9 +1253,15 @@ fun CutieKatJournalDialog(
                                         rowStickers.forEach { sticker ->
                                             val owned = collectedStickers.contains(sticker.id)
                                             Surface(
-                                                modifier = Modifier.weight(1f),
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .border(
+                                                        width = 1.dp,
+                                                        color = if (owned) StrongBorder else ShellBorder,
+                                                        shape = RoundedCornerShape(16.dp)
+                                                    ),
                                                 shape = RoundedCornerShape(16.dp),
-                                                color = if (owned) sticker.tint.copy(alpha = 0.65f) else CatCream
+                                                color = if (owned) sticker.tint.copy(alpha = 0.65f) else GhibliWashi
                                             ) {
                                                 Column(
                                                     modifier = Modifier.padding(8.dp),
@@ -1200,7 +1270,7 @@ fun CutieKatJournalDialog(
                                                     Icon(
                                                         imageVector = if (owned) AppIcons.iconForSticker(sticker) else AppIcons.Lock,
                                                         contentDescription = null,
-                                                        tint = if (owned) CatOrangeDark else CatBrownText.copy(alpha = 0.45f),
+                                                        tint = if (owned) CatOrangeDark else MutedText,
                                                         modifier = Modifier.size(22.dp)
                                                     )
                                                     Spacer(modifier = Modifier.height(3.dp))
@@ -1242,12 +1312,13 @@ fun CutieKatJournalDialog(
                                         Surface(
                                             modifier = Modifier
                                                 .clip(RoundedCornerShape(14.dp))
+                                                .border(1.dp, ShellBorder, RoundedCornerShape(14.dp))
                                                 .clickable {
                                                     onTriggerSpecialReaction(action)
                                                     onDismiss()
                                                 },
                                             shape = RoundedCornerShape(14.dp),
-                                            color = GhibliSakuraSoft
+                                            color = GhibliWashi
                                         ) {
                                             Row(
                                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
@@ -1330,13 +1401,13 @@ private fun DiscoveredSecretCard(
                     Modifier
                         .size(44.dp)
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.90f))
+                        .background(GhibliWashi.copy(alpha = 0.90f))
                         .border(2.dp, prismaticBrush(prismaticHue), CircleShape)
                 } else {
                     Modifier
                         .size(44.dp)
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.85f))
+                        .background(GhibliWashi.copy(alpha = 0.85f))
                         .border(1.5.dp, secret.rarity.badgeColor.copy(alpha = 0.65f), CircleShape)
                 }
                 Box(modifier = iconCircleMod, contentAlignment = Alignment.Center) {
@@ -1389,14 +1460,14 @@ private fun DiscoveredSecretCard(
                         Text(
                             text = "•",
                             fontSize = 10.sp,
-                            color = CatBrownText.copy(alpha = 0.45f)
+                            color = MutedText
                         )
                         Text(
                             text = record?.let { strings.formatDateTime(it.discoveredAtMillis) }
                                 ?: strings["journal.discovered_fallback"],
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Medium,
-                            color = CatBrownText.copy(alpha = 0.72f),
+                            color = MutedSlateText,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -1424,7 +1495,7 @@ private fun DiscoveredSecretCard(
                 secret.categories.forEach { category ->
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = Color.White.copy(alpha = 0.78f)
+                        color = GhibliWashi.copy(alpha = 0.84f)
                     ) {
                         Text(
                             text = stripUiEmojis(strings.categoryShortLabel(category)),
@@ -1456,7 +1527,7 @@ private fun DiscoveredSecretCard(
             // Rewards Earned Strip
             Surface(
                 shape = RoundedCornerShape(10.dp),
-                color = Color.White.copy(alpha = 0.75f),
+                color = GhibliWashi.copy(alpha = 0.84f),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -1468,7 +1539,7 @@ private fun DiscoveredSecretCard(
                         text = strings["journal.rewards_earned"],
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
-                        color = CatBrownText.copy(alpha = 0.70f)
+                        color = MutedSlateText
                     )
                     val localizedBonus = strings.secretBonusReward(secret)
                     val rewardSummary = buildString {
@@ -1505,9 +1576,9 @@ private fun UndiscoveredSecretCard() {
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .border(1.dp, Color(0xFFD6CEC0), RoundedCornerShape(16.dp)),
+            .border(1.dp, ShellBorder, RoundedCornerShape(16.dp)),
         shape = RoundedCornerShape(16.dp),
-        color = Color(0xFFF3EEE4)
+        color = CatCream
     ) {
         Row(
             modifier = Modifier
@@ -1522,20 +1593,20 @@ private fun UndiscoveredSecretCard() {
                     text = strings["journal.undiscovered_secret"],
                     fontWeight = FontWeight.Bold,
                     fontSize = 13.sp,
-                    color = Color(0xFF6B6258)
+                    color = MutedSlateText
                 )
                 Text(
                     text = strings["journal.question_mark"],
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 12.sp,
-                    color = Color(0xFF8C8275)
+                    color = MutedText
                 )
             }
             Text(
                 text = strings["journal.question_mark"],
                 fontSize = 18.sp,
                 fontWeight = FontWeight.ExtraBold,
-                color = Color(0xFF9C9284)
+                color = MutedText
             )
         }
     }
@@ -1617,7 +1688,7 @@ fun SecretDiscoveryBanner(
             Icon(
                 imageVector = AppIcons.ChevronRight,
                 contentDescription = null,
-                tint = CatBrownText.copy(alpha = 0.65f),
+                tint = MutedSlateText,
                 modifier = Modifier.size(18.dp)
             )
             IconButton(
@@ -1627,7 +1698,7 @@ fun SecretDiscoveryBanner(
                 Icon(
                     imageVector = AppIcons.Close,
                     contentDescription = null,
-                    tint = CatBrownText.copy(alpha = 0.6f),
+                    tint = MutedSlateText,
                     modifier = Modifier.size(16.dp)
                 )
             }
@@ -1923,7 +1994,7 @@ fun SecretDiscoveryRevealOverlay(
                     text = strings.secretDescription(secret),
                     fontSize = 13.sp,
                     lineHeight = 18.sp,
-                    color = CatBrownText.copy(alpha = 0.86f),
+                    color = MutedSlateText,
                     textAlign = TextAlign.Center
                 )
 
@@ -1951,7 +2022,7 @@ fun SecretDiscoveryRevealOverlay(
                     if (secret.isChainSecret) {
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = Color(0xFFFFF3E0)
+                            color = WarmAmberSoft
                         ) {
                             Text(
                                 text = strings["journal.chain_secret_badge"],
@@ -1969,10 +2040,10 @@ fun SecretDiscoveryRevealOverlay(
                 // Rewards Awarded Banner
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = Color(0xFFFFF8E1),
+                    color = WarmAmberSoft,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(1.dp, GhibliGold.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
+                        .border(1.dp, ShellBorder, RoundedCornerShape(14.dp))
                 ) {
                     Column(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -1982,7 +2053,7 @@ fun SecretDiscoveryRevealOverlay(
                             text = strings["reveal.rewards_awarded"],
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
-                            color = CatBrownText.copy(alpha = 0.70f)
+                            color = MutedSlateText
                         )
                         Text(
                             text = strings.format(

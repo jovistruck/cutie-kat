@@ -55,10 +55,13 @@ fun CatGamesTheme(
         background = background,
         surface = surface,
         surfaceVariant = surfaceVariant,
-        onPrimary = Color.White,
-        onSecondary = Color.White,
-        onBackground = CatBrownText,
-        onSurface = CatBrownText
+        outline = WarmBorder,
+        outlineVariant = WarmBorder,
+        onPrimary = WarmElevatedSurface,
+        onSecondary = WarmElevatedSurface,
+        onBackground = WarmPrimaryText,
+        onSurface = WarmPrimaryText,
+        onSurfaceVariant = WarmSecondaryText
     )
 
     CompositionLocalProvider(

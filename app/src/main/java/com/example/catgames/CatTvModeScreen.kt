@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -40,6 +41,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -80,6 +82,7 @@ import com.example.catgames.ui.theme.GhibliGold
 import com.example.catgames.ui.theme.GhibliWashi
 import com.example.catgames.ui.theme.LocalSeasonalPalette
 import com.example.catgames.ui.theme.LocalSeasonalTheme
+import com.example.catgames.ui.theme.MutedSlateText
 import com.example.catgames.ui.theme.ShellBorder
 import com.example.catgames.ui.theme.WarmAmberSoft
 import kotlinx.coroutines.delay
@@ -323,8 +326,10 @@ fun CatTvModeScreen(
     bedColor: Color = CatCustomizationCatalog.DEFAULT_BED_COLOR,
     selectedRoom: HouseRoom = HouseRoom.LIVING_ROOM,
     dailyFavoriteRoom: HouseRoom = HouseRoom.LIVING_ROOM,
+    sessionMood: CatMood = CatMood.HAPPY,
     affectionXp: Int = 0,
     discoveredSecrets: Set<String> = emptySet(),
+    discoveredSecretRecords: Map<String, SecretDiscoveryRecord> = emptyMap(),
     visitedRooms: Set<String> = emptySet(),
     secretTrackerState: SecretTrackerState = SecretTrackerState(),
     collectedStickers: Set<String> = emptySet(),
@@ -337,7 +342,10 @@ fun CatTvModeScreen(
     onAddAffection: (Int) -> Unit = {},
     onRecordDiscovery: (SecretDefinition) -> Boolean = { false },
     onUpdateSecretTrackerState: (SecretTrackerState) -> Unit = {},
+    onCollectSticker: (CollectibleSticker) -> Boolean = { false },
     onRecordToyPlay: (PetAction) -> Unit = {},
+    onUpdateNickname: (String) -> Unit = {},
+    onSelectAccessory: (CatAccessory) -> Unit = {},
     onUnlockItem: (String, Int) -> Boolean = { _, _ -> false },
     onSelectCatProfile: (CatProfile) -> Unit = {},
     onSelectPropColor: (Color) -> Unit = {},
@@ -355,19 +363,21 @@ fun CatTvModeScreen(
     val seasonalPalette = LocalSeasonalPalette.current
     val haptic = LocalHapticFeedback.current
     val displayName = catNickname.ifBlank { catName }
-    var currentChannel by remember { mutableStateOf(CatTvChannel.BIRD_GARDEN) }
-    var channelSeed by remember { mutableIntStateOf(Random.nextInt()) }
+    var currentChannel by rememberSaveable { mutableStateOf(CatTvChannel.BIRD_GARDEN) }
+    var channelSeed by rememberSaveable { mutableIntStateOf(Random.nextInt()) }
     var currentAntic by remember { mutableStateOf<CatTvAntic?>(null) }
     var anticTriggerId by remember { mutableIntStateOf(0) }
     var recentAntics by remember { mutableStateOf<List<CatTvAntic>>(emptyList()) }
-    var isLampOn by remember { mutableStateOf(true) }
-    var isTvPowerOn by remember { mutableStateOf(true) }
+    var isLampOn by rememberSaveable { mutableStateOf(true) }
+    var isTvPowerOn by rememberSaveable { mutableStateOf(true) }
     var isTvKnockedDown by remember { mutableStateOf(false) }
-    var popcornLevel by remember { mutableIntStateOf(5) }
+    var popcornLevel by rememberSaveable { mutableIntStateOf(5) }
     val anticProgress = remember { Animatable(0f) }
 
-    // Existing Studio dialog + full Care actions (Cat Nap, Fish, Milk, Toilet & Shower) inside Cat TV Mode
-    var showStudioDialog by remember { mutableStateOf(false) }
+    // Existing Studio & Journal dialogs + full Care actions inside Cat TV Mode
+    var showStudioDialog by rememberSaveable { mutableStateOf(false) }
+    var showJournalDialog by rememberSaveable { mutableStateOf(false) }
+    var journalInitialTab by rememberSaveable { mutableIntStateOf(0) }
     var activeCareAction by remember { mutableStateOf<PetAction?>(null) }
     var careTriggerId by remember { mutableIntStateOf(0) }
     val careProgress = remember { Animatable(0f) }
@@ -388,6 +398,7 @@ fun CatTvModeScreen(
     var activeAnticToken by remember { mutableStateOf<Long?>(null) }
 
     val isBusyLocked = activeCareAction != null || currentAntic != null
+    val isNavLocked = activeCareAction?.isLockedActivity == true
     val favoriteToy = remember(toyUsageCounts) { CutieKatProgression.favoriteToyFromCounts(toyUsageCounts) }
 
     // Smooth pose cross-fading between Cat TV antics, Care actions & idle watching
@@ -407,6 +418,7 @@ fun CatTvModeScreen(
     val latestOnAddAffection by rememberUpdatedState(onAddAffection)
     val latestOnRecordDiscovery by rememberUpdatedState(onRecordDiscovery)
     val latestOnUpdateSecretTrackerState by rememberUpdatedState(onUpdateSecretTrackerState)
+    val latestOnCollectSticker by rememberUpdatedState(onCollectSticker)
     val latestOnRecordToyPlay by rememberUpdatedState(onRecordToyPlay)
     val latestActiveCareAction by rememberUpdatedState(activeCareAction)
     val latestCurrentAntic by rememberUpdatedState(currentAntic)
@@ -453,6 +465,7 @@ fun CatTvModeScreen(
         unlockedList.forEach { secret ->
             val isNew = latestOnRecordDiscovery(secret)
             if (isNew) {
+                secret.bonusSticker?.let { latestOnCollectSticker(it) }
                 localDiscoveredIds = localDiscoveredIds + secret.id
                 CatSoundEngine.playSecretDiscoveryFanfare(secret.rarity)
                 if (tvDiscoveryQueue.none { it.id == secret.id }) {
@@ -460,6 +473,10 @@ fun CatTvModeScreen(
                 }
             }
         }
+    }
+
+    LaunchedEffect(Unit) {
+        dispatchCareSecretEvent(SecretEvent.CatTvVisited)
     }
 
     // Every time the user & cat watch a channel, generate a randomized scene with the same perspective & theme!
@@ -628,23 +645,24 @@ fun CatTvModeScreen(
     }
 
     // Autonomous funny TV antics every few seconds when idle so the cat naturally reacts to the TV without overlapping or repeating!
-    LaunchedEffect(currentAntic, activeCareAction, isTvPowerOn, showStudioDialog) {
-        if (!tvActionLock.isBusy && currentAntic == null && activeCareAction == null && isTvPowerOn && !showStudioDialog) {
+    LaunchedEffect(currentAntic, activeCareAction, isTvPowerOn, showStudioDialog, showJournalDialog) {
+        if (!tvActionLock.isBusy && currentAntic == null && activeCareAction == null && isTvPowerOn && !showStudioDialog && !showJournalDialog) {
             delay(Random.nextLong(5200L, 6800L))
-            if (!tvActionLock.isBusy && latestCurrentAntic == null && latestActiveCareAction == null && isTvPowerOn && !showStudioDialog) {
+            if (!tvActionLock.isBusy && latestCurrentAntic == null && latestActiveCareAction == null && isTvPowerOn && !showStudioDialog && !showJournalDialog) {
                 triggerAntic(pickFreshTvAntic(), isAutonomous = true)
             }
         }
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
-    Column(
-        modifier = Modifier
+    BoxWithConstraints(
+        modifier = modifier
             .fillMaxSize()
             .background(seasonalPalette.background)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .padding(horizontal = 12.dp, vertical = 8.dp)
     ) {
+        val isLandscapeSplit = maxWidth > maxHeight && maxWidth >= 600.dp
+
+        val topNavRow: @Composable () -> Unit = {
         // 1. TOP NAVIGATION & STATUS BAR (Material Symbols Rounded icons, zero emojis!)
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -680,12 +698,29 @@ fun CatTvModeScreen(
                     leadingIcon = AppIcons.Pets
                 )
 
+                ModernTopPillButton(
+                    text = stripUiEmojis(strings["pet.nav.journal"]),
+                    enabled = !isNavLocked,
+                    onClick = {
+                        if (isNavLocked) {
+                            showBusyFeedback()
+                        } else {
+                            CatSoundEngine.playJournalOpen()
+                            journalInitialTab = 0
+                            showJournalDialog = true
+                        }
+                    },
+                    containerColor = GhibliWashi,
+                    borderColor = ShellBorder,
+                    leadingIcon = AppIcons.Journal
+                )
+
                 // Existing Studio accessible directly from Cat TV Mode!
                 ModernTopPillButton(
                     text = stripUiEmojis(strings["tv.nav.studio"]),
-                    enabled = !isBusyLocked,
+                    enabled = !isNavLocked,
                     onClick = {
-                        if (tvActionLock.isBusy || latestActiveCareAction != null || latestCurrentAntic != null) {
+                        if (isNavLocked) {
                             showBusyFeedback()
                         } else {
                             CatSoundEngine.playMenuNavigate()
@@ -710,8 +745,8 @@ fun CatTvModeScreen(
 
             Surface(
                 shape = RoundedCornerShape(16.dp),
-                color = WarmAmberSoft,
-                modifier = Modifier.border(1.5.dp, ShellBorder, RoundedCornerShape(16.dp))
+                color = GhibliWashi,
+                modifier = Modifier.border(1.dp, ShellBorder, RoundedCornerShape(16.dp))
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
@@ -733,9 +768,9 @@ fun CatTvModeScreen(
                 }
             }
         }
+        }
 
-        Spacer(modifier = Modifier.height(8.dp))
-
+        val channelBar: @Composable () -> Unit = {
         // 2. LOGICAL CHANNEL SELECTOR BAR (Material Symbols Rounded + instant scene randomization)
         Row(
             modifier = Modifier
@@ -764,7 +799,7 @@ fun CatTvModeScreen(
                     CatSoundEngine.playSoftPop()
                     channelSeed = Random.nextInt()
                 },
-                containerColor = CatSurface,
+                containerColor = GhibliWashi,
                 borderColor = ShellBorder,
                 height = 34.dp,
                 fontSize = 12.sp,
@@ -772,36 +807,30 @@ fun CatTvModeScreen(
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp)
             )
         }
+        }
 
-        Spacer(modifier = Modifier.height(8.dp))
-
+        val tvStage: @Composable (Modifier) -> Unit = { stageModifier ->
         // 3. INTERACTIVE LIVING ROOM TV STAGE (Direct cat taps control the cat; tapping elsewhere only toggles TV/lamp hardware!)
         BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
+            modifier = stageModifier
                 .clip(RoundedCornerShape(28.dp))
-                .border(2.dp, ShellBorder, RoundedCornerShape(28.dp))
+                .border(1.5.dp, ShellBorder, RoundedCornerShape(28.dp))
                 .pointerInput(Unit) {
                     detectTapGestures { tap ->
-                        if (tvActionLock.isBusy || latestActiveCareAction != null || latestCurrentAntic != null) {
-                            showBusyFeedback()
-                            return@detectTapGestures
-                        }
                         val nx = tap.x / size.width.coerceAtLeast(1).toFloat()
                         val ny = tap.y / size.height.coerceAtLeast(1).toFloat()
                         when {
-                            // 1. Tap Floor Lamp on Left -> Toggle Lamp ON/OFF (does not move or trigger cat)
+                            // 1. Tap Floor Lamp on Left -> Toggle Lamp ON/OFF (never blocked by cat antics)
                             nx in 0.04f..0.20f && ny in 0.20f..0.70f -> {
                                 isLampOn = !isLampOn
                                 CatSoundEngine.playSwitchClick()
                             }
-                            // 2. Tap TV Power Button -> Toggle TV Power (does not move or trigger cat)
+                            // 2. Tap TV Power Button -> Toggle TV Power
                             nx in 0.68f..0.79f && ny in 0.48f..0.56f -> {
                                 isTvPowerOn = !isTvPowerOn
                                 CatSoundEngine.playSwitchClick()
                             }
-                            // 3. Tap TV Screen ONLY when TV is powered off -> Power TV back on (does not move or trigger cat)
+                            // 3. Tap TV Screen ONLY when TV is powered off -> Power TV back on
                             nx in 0.23f..0.77f && ny in 0.16f..0.52f && !isTvPowerOn -> {
                                 isTvPowerOn = true
                                 CatSoundEngine.playSwitchClick()
@@ -1329,7 +1358,7 @@ fun CatTvModeScreen(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .padding(top = 10.dp, start = 14.dp, end = 14.dp)
-                        .border(1.5.dp, ShellBorder, RoundedCornerShape(18.dp))
+                        .border(1.dp, ShellBorder, RoundedCornerShape(18.dp))
                 ) {
                     Column(
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
@@ -1373,64 +1402,162 @@ fun CatTvModeScreen(
                 }
             }
         }
-
-        Spacer(modifier = Modifier.height(8.dp))
+        }
 
         // 4. CORE CARE & PLAY DOCK IN CAT TV MODE (All disabled cleanly while any action/antic is in progress)
-        Text(
-            text = stripUiEmojis(strings.format("tv.footer_hint", "name" to displayName)),
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = CatBrownText.copy(alpha = 0.78f),
-            maxLines = 2
-        )
-        Spacer(modifier = Modifier.height(4.dp))
         val playLabelTv = remember(strings) {
             val localized = strings["pet.nav.play"]
             stripUiEmojis(localized).takeIf { it.isNotBlank() && !localized.startsWith("pet.") } ?: "Play"
         }
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .border(1.5.dp, ShellBorder, RoundedCornerShape(22.dp)),
-            shape = RoundedCornerShape(22.dp),
-            color = GhibliWashi
-        ) {
-            Row(
+        val tvCareDock: @Composable (Boolean) -> Unit = { isVerticalGrid ->
+            Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 6.dp, vertical = 7.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .border(1.dp, ShellBorder, RoundedCornerShape(22.dp)),
+                shape = RoundedCornerShape(22.dp),
+                color = CatSurface
             ) {
-                PetAction.careActions.forEach { careAction ->
-                    val isSelected = activeCareAction == careAction
-                    val enabled = !isBusyLocked
-                    ModernCareDockButton(
-                        icon = AppIcons.iconForCareAction(careAction),
-                        title = stripUiEmojis(strings.actionTitle(careAction)),
-                        isSelected = isSelected,
-                        enabled = enabled,
-                        onClick = { triggerCareAction(careAction) },
-                        modifier = Modifier.weight(1f)
-                    )
+                if (isVerticalGrid) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        val gridItems: List<PetAction?> = PetAction.careActions + listOf(null)
+                        gridItems.chunked(2).forEach { pair ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                pair.forEach { maybeAction ->
+                                    if (maybeAction != null) {
+                                        ModernCareDockButton(
+                                            icon = AppIcons.iconForCareAction(maybeAction),
+                                            title = stripUiEmojis(strings.actionTitle(maybeAction)),
+                                            isSelected = activeCareAction == maybeAction,
+                                            enabled = !isBusyLocked,
+                                            onClick = { triggerCareAction(maybeAction) },
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    } else {
+                                        ModernCareDockButton(
+                                            icon = AppIcons.PlayAction,
+                                            title = playLabelTv,
+                                            isSelected = currentAntic != null,
+                                            enabled = !isBusyLocked,
+                                            onClick = { triggerAntic(pickFreshTvAntic(), isAutonomous = false) },
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 6.dp, vertical = 7.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        PetAction.careActions.forEach { careAction ->
+                            val isSelected = activeCareAction == careAction
+                            val enabled = !isBusyLocked
+                            ModernCareDockButton(
+                                icon = AppIcons.iconForCareAction(careAction),
+                                title = stripUiEmojis(strings.actionTitle(careAction)),
+                                isSelected = isSelected,
+                                enabled = enabled,
+                                onClick = { triggerCareAction(careAction) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        ModernCareDockButton(
+                            icon = AppIcons.PlayAction,
+                            title = playLabelTv,
+                            isSelected = currentAntic != null,
+                            enabled = !isBusyLocked,
+                            onClick = { triggerAntic(pickFreshTvAntic(), isAutonomous = false) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
-                ModernCareDockButton(
-                    icon = AppIcons.PlayAction,
-                    title = playLabelTv,
-                    isSelected = currentAntic != null,
-                    enabled = !isBusyLocked,
-                    onClick = { triggerAntic(pickFreshTvAntic(), isAutonomous = false) },
-                    modifier = Modifier.weight(1f)
-                )
             }
         }
-    }
+
+        if (isLandscapeSplit) {
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                ) {
+                    topNavRow()
+                    Spacer(modifier = Modifier.height(6.dp))
+                    channelBar()
+                    Spacer(modifier = Modifier.height(6.dp))
+                    tvStage(
+                        Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                    )
+                }
+                Column(
+                    modifier = Modifier
+                        .width(216.dp)
+                        .fillMaxHeight(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = stripUiEmojis(strings.format("tv.footer_hint", "name" to displayName)),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MutedSlateText,
+                        maxLines = 3
+                    )
+                    tvCareDock(true)
+                }
+            }
+        } else {
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                topNavRow()
+                Spacer(modifier = Modifier.height(8.dp))
+                channelBar()
+                Spacer(modifier = Modifier.height(8.dp))
+                tvStage(
+                    Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = stripUiEmojis(strings.format("tv.footer_hint", "name" to displayName)),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MutedSlateText,
+                    maxLines = 2
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                tvCareDock(false)
+            }
+        }
 
         SecretDiscoveryBanner(
             secret = tvDiscoveryQueue.firstOrNull(),
             queuedRemainingCount = (tvDiscoveryQueue.size - 1).coerceAtLeast(0),
-            onOpenJournal = { tvDiscoveryQueue = tvDiscoveryQueue.drop(1) },
+            onOpenJournal = {
+                tvDiscoveryQueue = tvDiscoveryQueue.drop(1)
+                journalInitialTab = 2
+                showJournalDialog = true
+            },
             onDismiss = { tvDiscoveryQueue = tvDiscoveryQueue.drop(1) },
             modifier = Modifier
                 .align(Alignment.TopCenter)
@@ -1460,6 +1587,40 @@ fun CatTvModeScreen(
             appLanguage = appLanguage,
             onSelectLanguage = onSelectLanguage,
             onDismiss = { showStudioDialog = false }
+        )
+    }
+
+    if (showJournalDialog) {
+        CutieKatJournalDialog(
+            catName = catName,
+            catNickname = catNickname,
+            primaryColor = primaryColor,
+            secondaryColor = secondaryColor,
+            eyeColor = eyeColor,
+            rightEyeColor = rightEyeColor,
+            equippedAccessory = equippedAccessory,
+            selectedRoom = selectedRoom,
+            dailyFavoriteRoom = dailyFavoriteRoom,
+            sessionMood = sessionMood,
+            affectionXp = affectionXp,
+            pawCoins = pawCoins,
+            unlockedIds = unlockedIds,
+            discoveredSecrets = discoveredSecrets,
+            discoveredSecretRecords = discoveredSecretRecords,
+            collectedStickers = collectedStickers,
+            toyUsageCounts = toyUsageCounts,
+            initialTab = journalInitialTab,
+            onUpdateNickname = onUpdateNickname,
+            onUnlockItem = onUnlockItem,
+            onSelectAccessory = onSelectAccessory,
+            onTriggerSpecialReaction = { action ->
+                if (action.isCareAction) {
+                    triggerCareAction(action)
+                } else {
+                    triggerAntic(pickFreshTvAntic(), isAutonomous = false)
+                }
+            },
+            onDismiss = { showJournalDialog = false }
         )
     }
 }

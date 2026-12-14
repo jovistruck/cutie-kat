@@ -55,8 +55,10 @@ import com.example.catgames.ui.theme.GhibliGold
 import com.example.catgames.ui.theme.GhibliMatcha
 import com.example.catgames.ui.theme.GhibliMatchaSoft
 import com.example.catgames.ui.theme.GhibliWashi
+import com.example.catgames.ui.theme.MutedSlateText
 import com.example.catgames.ui.theme.ShellBorder
 import com.example.catgames.ui.theme.SoftIndigoSurface
+import com.example.catgames.ui.theme.StrongBorder
 import com.example.catgames.ui.theme.WarmAmberSoft
 
 /**
@@ -84,7 +86,7 @@ fun LanguagePickerGrid(
         items(AppLanguage.entries, key = { it.code }) { language ->
             val isSelected = language == selectedLanguage
             val cardColor by animateColorAsState(
-                targetValue = if (isSelected) WarmAmberSoft else CatSurface,
+                targetValue = if (isSelected) WarmAmberSoft else GhibliWashi,
                 animationSpec = tween(140),
                 label = "langCardBg"
             )
@@ -95,7 +97,7 @@ fun LanguagePickerGrid(
                     .clip(shape)
                     .border(
                         width = if (isSelected) 2.dp else 1.dp,
-                        color = if (isSelected) CatOrange else ShellBorder,
+                        color = if (isSelected) StrongBorder else ShellBorder,
                         shape = shape
                     )
                     .semantics {
@@ -145,7 +147,7 @@ fun LanguagePickerGrid(
                             Text(
                                 text = language.englishName,
                                 fontSize = 10.sp,
-                                color = CatBrownText.copy(alpha = 0.68f),
+                                color = MutedSlateText,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f, fill = false)
@@ -179,7 +181,7 @@ fun LanguagePickerGrid(
                             Icon(
                                 imageVector = AppIcons.Check,
                                 contentDescription = null,
-                                tint = Color.White,
+                                tint = GhibliWashi,
                                 modifier = Modifier.size(13.dp)
                             )
                         }
@@ -217,9 +219,9 @@ fun LanguageSelectionDialog(
             modifier = Modifier
                 .fillMaxWidth(0.94f)
                 .clip(dialogShape)
-                .border(2.dp, ShellBorder, dialogShape),
+                .border(1.5.dp, ShellBorder, dialogShape),
             shape = dialogShape,
-            color = GhibliWashi
+            color = CatSurface
         ) {
             Column(
                 modifier = Modifier
@@ -269,7 +271,7 @@ fun LanguageSelectionDialog(
                     },
                     fontSize = 12.5.sp,
                     lineHeight = 17.sp,
-                    color = CatBrownText.copy(alpha = 0.78f),
+                    color = MutedSlateText,
                     textAlign = TextAlign.Center
                 )
 

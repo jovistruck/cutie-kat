@@ -266,7 +266,7 @@ class LocalizationQaTest {
             SeasonalTheme.entries.forEach { s ->
                 assertResolved("seasonTitle($s)", "season.", strings.seasonTitle(s))
             }
-            (1..10).forEach { lvl ->
+            (1..CutieKatProgression.MAX_BOND_LEVEL).forEach { lvl ->
                 assertResolved("bondTitle($lvl)", "bond.", strings.bondTitle(lvl))
             }
             RareWorldEvent.entries.forEach { ev ->
@@ -304,7 +304,7 @@ class LocalizationQaTest {
                 assertResolved("statusFilter($sf)", "filter.", strings.statusFilterLabel(sf))
             }
 
-            assertEquals(126, SecretCatalog.allSecrets.size)
+            assertEquals(135, SecretCatalog.allSecrets.size)
             SecretCatalog.allSecrets.forEach { secret ->
                 assertResolved("secretTitle(${secret.id})", "secret.", strings.secretTitle(secret))
                 assertResolved("secretDesc(${secret.id})", "secret.", strings.secretDescription(secret))

@@ -6,7 +6,11 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.random.Random
 
@@ -189,6 +193,58 @@ class CozyAudioSystemTest {
                         lastSample = blockB.last().toInt()
                     }
                 }
+            }
+        }
+    }
+
+    @Test
+    fun ambienceGenerator_containsZeroSustainedTonalDronesAcrossAllSeasonsAndRooms() {
+        val droneFreqs = doubleArrayOf(220.0, 293.66, 329.63, 349.23, 392.0, 440.0, 493.88, 523.25)
+        val totalSamples = AMBIENCE_SAMPLE_RATE * 2
+        val block = ShortArray(1024)
+        val scenes = buildList {
+            SeasonalTheme.entries.forEach { season ->
+                add(AmbienceScene(null, WorldWeather.SUNNY_BREEZE, isNight = false, isSleeping = false, season = season))
+                add(AmbienceScene(HouseRoom.LIVING_ROOM, WorldWeather.FULL_MOON, isNight = true, isSleeping = false, season = season))
+            }
+            add(AmbienceScene(HouseRoom.OUTDOOR_CATIO, WorldWeather.GENTLE_RAIN, isNight = false, isSleeping = false, season = SeasonalTheme.CHRISTMAS))
+        }
+
+        scenes.forEach { scene ->
+            val gen = AmbienceStreamGenerator(seed = 2026L)
+            gen.setTargetScene(scene)
+            // Warm up 1.5s so crossfade weights reach steady state
+            repeat(32) {
+                gen.renderNextBlock(block, fadeMultiplier = 1f)
+            }
+
+            val samples = DoubleArray(totalSamples)
+            var idx = 0
+            while (idx < totalSamples) {
+                gen.renderNextBlock(block, fadeMultiplier = 1f)
+                val take = minOf(block.size, totalSamples - idx)
+                for (i in 0 until take) {
+                    samples[idx++] = block[i].toDouble() / 32767.0
+                }
+            }
+
+            val rms = sqrt(samples.sumOf { it * it } / totalSamples)
+            assertTrue("Expected subtle non-zero ambience for $scene", rms in 0.0005..0.05)
+
+            droneFreqs.forEach { freq ->
+                var cosSum = 0.0
+                var sinSum = 0.0
+                val w = 2.0 * PI * freq / AMBIENCE_SAMPLE_RATE
+                for (n in samples.indices) {
+                    val s = samples[n]
+                    cosSum += s * cos(w * n)
+                    sinSum += s * sin(w * n)
+                }
+                val toneAmp = 2.0 * hypot(cosSum, sinSum) / totalSamples
+                assertTrue(
+                    "Unexpected sustained tonal drone at $freq Hz for $scene (amp=$toneAmp)",
+                    toneAmp < 0.0012
+                )
             }
         }
     }

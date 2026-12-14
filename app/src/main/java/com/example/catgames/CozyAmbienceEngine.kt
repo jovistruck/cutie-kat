@@ -49,7 +49,6 @@ class AmbienceStreamGenerator(seed: Long = 2026L) {
     private var wRainOpen = 0.0
     private var wBreeze = 0.0
     private var wBirds = 0.0
-    private var wNightShimmer = 0.0
     private var duckTarget = 1.0
     private var duckCurrent = 1.0
 
@@ -111,22 +110,6 @@ class AmbienceStreamGenerator(seed: Long = 2026L) {
         } else {
             0.0
         }
-        val tNight = if ((targetScene.isNight || targetScene.weather == WorldWeather.FULL_MOON) && (isOutdoor || isSunroom)) {
-            0.22 * sleepDamp
-        } else if (targetScene.season == SeasonalTheme.SPOOKY_HALLOWEEN || targetScene.season == SeasonalTheme.CHRISTMAS) {
-            0.14 * sleepDamp
-        } else {
-            0.0
-        }
-        val seasonShimmerGain = when (targetScene.season) {
-            SeasonalTheme.CHRISTMAS -> 0.085
-            SeasonalTheme.SPOOKY_HALLOWEEN -> 0.070
-            SeasonalTheme.SNOWY_WINTER -> 0.055
-            SeasonalTheme.SAKURA_FLOWER -> 0.045
-            SeasonalTheme.ROMANTIC_AUTUMN -> 0.035
-            SeasonalTheme.HOT_SUMMER -> 0.030
-            SeasonalTheme.SPRING -> 0.025
-        } * sleepDamp
 
         val alpha = 1.0 / (AMBIENCE_SAMPLE_RATE * 1.4)
         val safeFade = fadeMultiplier.coerceIn(0f, 1f).toDouble()
@@ -141,7 +124,6 @@ class AmbienceStreamGenerator(seed: Long = 2026L) {
             wRainOpen += (tRainOpen - wRainOpen) * alpha
             wBreeze += (tBreeze - wBreeze) * alpha
             wBirds += (tBirds - wBirds) * alpha
-            wNightShimmer += (tNight - wNightShimmer) * alpha
             duckCurrent += (duckTarget - duckCurrent) * (alpha * 4.5)
 
             // Incommensurate slow swells (periods 11.3s, 17.7s, 29.1s, 43.7s)
@@ -167,20 +149,6 @@ class AmbienceStreamGenerator(seed: Long = 2026L) {
 
             val breezeMod = 0.35 + 0.65 * (lfoA * 0.55 + lfoC * 0.45)
             val breezeLayer = breezeBp.process(pink * 0.65 + brown * 0.35) * breezeMod * wBreeze
-
-            val nightTone = (0.5 * sin(2.0 * PI * 220.0 * t) + 0.3 * sin(2.0 * PI * 329.63 * t)) *
-                (0.5 + 0.5 * lfoB) * 0.16 * wNightShimmer
-            val seasonalHarmonicFreq = when (targetScene.season) {
-                SeasonalTheme.CHRISTMAS -> 523.25
-                SeasonalTheme.SPOOKY_HALLOWEEN -> 392.0
-                SeasonalTheme.SNOWY_WINTER -> 440.0
-                SeasonalTheme.SAKURA_FLOWER -> 493.88
-                SeasonalTheme.ROMANTIC_AUTUMN -> 293.66
-                SeasonalTheme.HOT_SUMMER -> 349.23
-                SeasonalTheme.SPRING -> 440.0
-            }
-            val seasonalTexture = sin(2.0 * PI * seasonalHarmonicFreq * t) *
-                (0.35 + 0.65 * lfoC) * seasonShimmerGain
 
             // Occasional stochastic soft raindrop plink when raining
             var dropletLayer = 0.0
@@ -236,7 +204,7 @@ class AmbienceStreamGenerator(seed: Long = 2026L) {
                 }
             }
 
-            val rawMix = roomLayer + rainSoftLayer + rainOpenLayer + breezeLayer + nightTone + seasonalTexture + dropletLayer + birdLayer
+            val rawMix = roomLayer + rainSoftLayer + rainOpenLayer + breezeLayer + dropletLayer + birdLayer
             val filtered = masterLp.process(rawMix)
             val leveled = (filtered * AMBIENCE_MAX_GAIN * duckCurrent * safeFade).coerceIn(-0.11, 0.11)
             out[i] = (leveled * 32767.0).toInt().toShort()
@@ -296,6 +264,8 @@ object CozyAmbienceEngine {
             targetFade = 1f
             if (playing) return
             playing = true
+            // Reuse an existing fade-out thread instead of spawning a second concurrent AudioTrack.
+            if (workerThread?.isAlive == true) return
             val thread = Thread({
                 runStreamLoop()
             }, "CozyAmbienceThread").apply {
@@ -311,7 +281,6 @@ object CozyAmbienceEngine {
         synchronized(lock) {
             targetFade = 0f
             playing = false
-            workerThread = null
         }
     }
 
@@ -384,6 +353,12 @@ object CozyAmbienceEngine {
         } catch (_: Throwable) {
             // Gracefully silence if device audio state changes
         } finally {
+            synchronized(lock) {
+                if (workerThread === Thread.currentThread()) {
+                    playing = false
+                    workerThread = null
+                }
+            }
             runCatching { track.stop() }
             runCatching { track.release() }
         }

@@ -1,10 +1,13 @@
 package com.example.catgames
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -20,6 +23,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -47,6 +51,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -73,6 +78,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -99,8 +105,11 @@ import com.example.catgames.ui.theme.GhibliSakuraSoft
 import com.example.catgames.ui.theme.GhibliWashi
 import com.example.catgames.ui.theme.LocalSeasonalPalette
 import com.example.catgames.ui.theme.LocalSeasonalTheme
+import com.example.catgames.ui.theme.MutedSlateText
+import com.example.catgames.ui.theme.MutedText
 import com.example.catgames.ui.theme.ShellBorder
 import com.example.catgames.ui.theme.SoftIndigoSurface
+import com.example.catgames.ui.theme.StrongBorder
 import com.example.catgames.ui.theme.WarmAmberSoft
 import java.util.Calendar
 import kotlin.math.PI
@@ -124,6 +133,9 @@ fun PetModeScreen(
     selectedRoom: HouseRoom,
     dailyFavoriteRoom: HouseRoom = HouseRoom.LIVING_ROOM,
     sessionMood: CatMood = CatMood.HAPPY,
+    onMoodChanged: (CatMood) -> Unit = {},
+    initialJournalTabToOpen: Int? = null,
+    onConsumedInitialJournalTab: () -> Unit = {},
     affectionXp: Int = 0,
     discoveredSecrets: Set<String> = emptySet(),
     discoveredSecretRecords: Map<String, SecretDiscoveryRecord> = emptyMap(),
@@ -164,9 +176,17 @@ fun PetModeScreen(
     var currentAction by remember { mutableStateOf<PetAction?>(null) }
     var actionTriggerId by remember { mutableIntStateOf(0) }
     val progress = remember { Animatable(0f) }
-    var showCustomizeDialog by remember { mutableStateOf(false) }
-    var showJournalDialog by remember { mutableStateOf(false) }
-    var journalInitialTab by remember { mutableIntStateOf(0) }
+    var showCustomizeDialog by rememberSaveable { mutableStateOf(false) }
+    var studioInitialTab by rememberSaveable { mutableIntStateOf(0) }
+    var showJournalDialog by rememberSaveable { mutableStateOf(false) }
+    var journalInitialTab by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(initialJournalTabToOpen) {
+        if (initialJournalTabToOpen != null) {
+            journalInitialTab = initialJournalTabToOpen
+            showJournalDialog = true
+            onConsumedInitialJournalTab()
+        }
+    }
 
     // Discovery presentation queue so multi-secret combos & Chain Secrets NEVER overwrite one another!
     var discoveryRevealQueue by remember { mutableStateOf<List<SecretDefinition>>(emptyList()) }
@@ -181,18 +201,17 @@ fun PetModeScreen(
     }
 
     // Interactive Room Props & Living Japanese Neighborhood Atmosphere
-    var isLampOn by remember { mutableStateOf(true) }
-    var isWindowNight by remember { mutableStateOf(false) }
+    var isLampOn by rememberSaveable { mutableStateOf(true) }
+    var isWindowNight by rememberSaveable { mutableStateOf(false) }
     var isDecorActive by remember { mutableStateOf(false) }
-    var weather by remember {
-        mutableStateOf(
-            when (sessionMood) {
-                CatMood.SLEEPY -> WorldWeather.GOLDEN_HOUR
-                CatMood.CURIOUS -> WorldWeather.GENTLE_RAIN
-                else -> WorldWeather.SUNNY_BREEZE
-            }
-        )
+    val defaultWeatherForMood = remember(sessionMood) {
+        when (sessionMood) {
+            CatMood.SLEEPY -> WorldWeather.GOLDEN_HOUR
+            CatMood.CURIOUS -> WorldWeather.GENTLE_RAIN
+            else -> WorldWeather.SUNNY_BREEZE
+        }
     }
+    var weather by rememberSaveable { mutableStateOf(defaultWeatherForMood) }
     var activeRareEvent by remember { mutableStateOf<RareWorldEvent?>(null) }
 
     // Interactive Cardboard Box Train rope-pull state, Water Cup prop index, & Hide/Burst spot + variant
@@ -208,7 +227,13 @@ fun PetModeScreen(
     val hideAndSeekAnim = remember { Animatable(0f) }
 
     // Living Personality, Autonomous Behaviour Chains, Eye Tracking & Anti-Repetition History
-    var liveMood by remember(sessionMood) { mutableStateOf(sessionMood) }
+    var liveMoodName by rememberSaveable { mutableStateOf(sessionMood.name) }
+    LaunchedEffect(sessionMood) {
+        liveMoodName = sessionMood.name
+    }
+    val liveMood = remember(liveMoodName, sessionMood) {
+        CatMood.entries.firstOrNull { it.name == liveMoodName } ?: sessionMood
+    }
     var pendingChainSteps by remember { mutableStateOf<List<BehaviourStep>>(emptyList()) }
     var recentActions by remember { mutableStateOf<List<PetAction>>(emptyList()) }
     var activeMovementPattern by remember { mutableStateOf(CatMovementPattern.SLOW_WANDER) }
@@ -236,7 +261,7 @@ fun PetModeScreen(
     }
 
     // Anticipation-based petting, Bedroom Dream Bubble, Watercolor Heart Bursts & Discovery Banner
-    var petStreak by remember { mutableIntStateOf(0) }
+    var petStreak by rememberSaveable { mutableIntStateOf(0) }
     var livingRoomTailPetCount by remember { mutableIntStateOf(0) }
     var showDreamBubble by remember { mutableStateOf(false) }
     var heartBurstCount by remember { mutableIntStateOf(0) }
@@ -253,9 +278,12 @@ fun PetModeScreen(
     var hideAndSeekToken by remember { mutableStateOf<Long?>(null) }
 
     val isBusyLocked = currentAction != null || hideAndSeekState.phase != HideAndSeekPhase.INACTIVE
+    val isNavLocked = currentAction?.isLockedActivity == true || hideAndSeekState.phase != HideAndSeekPhase.INACTIVE
     val bondLevel = CutieKatProgression.bondLevelFromXp(affectionXp)
     val bondProgress = CutieKatProgression.bondProgressInLevel(affectionXp)
     val bondTitle = strings.bondTitle(bondLevel)
+    val xpInLevel = CutieKatProgression.xpIntoCurrentLevel(affectionXp)
+    val xpForNext = CutieKatProgression.xpNeededForNextLevel(affectionXp)
     val favoriteToy = remember(toyUsageCounts) { CutieKatProgression.favoriteToyFromCounts(toyUsageCounts) }
     val isTodayFavoriteRoom = selectedRoom == dailyFavoriteRoom
 
@@ -309,7 +337,8 @@ fun PetModeScreen(
 
     fun applyOptionalMoodShift(nextMood: CatMood?) {
         if (nextMood != null && nextMood != latestMood) {
-            liveMood = nextMood
+            liveMoodName = nextMood.name
+            onMoodChanged(nextMood)
         }
     }
 
@@ -904,9 +933,9 @@ fun PetModeScreen(
                         label = strings["pet.nav.journal"],
                         backgroundColor = GhibliWashi,
                         borderColor = ShellBorder,
-                        enabled = !isBusyLocked,
+                        enabled = !isNavLocked,
                         onClick = {
-                            if (actionLock.isBusy || latestCurrentAction != null || latestHideAndSeek.phase != HideAndSeekPhase.INACTIVE) {
+                            if (isNavLocked) {
                                 showBusyFeedback()
                             } else {
                                 CatSoundEngine.playJournalOpen()
@@ -920,14 +949,26 @@ fun PetModeScreen(
                         label = strings["pet.nav.rooms"],
                         backgroundColor = GhibliWashi,
                         borderColor = ShellBorder,
-                        enabled = !isBusyLocked,
+                        enabled = !isNavLocked,
                         onClick = {
-                            if (actionLock.isBusy || latestCurrentAction != null || latestHideAndSeek.phase != HideAndSeekPhase.INACTIVE) {
+                            if (isNavLocked) {
                                 showBusyFeedback()
                                 return@RoundTopMenuButton
                             }
                             val unlockedRooms = HouseRoom.entries.filter {
                                 it.costCoins == 0 || unlockedIds.contains(it.id)
+                            }
+                            if (unlockedRooms.size <= 1) {
+                                studioInitialTab = 1
+                                showCustomizeDialog = true
+                                CatSoundEngine.playMenuNavigate()
+                                return@RoundTopMenuButton
+                            }
+                            if (currentAction?.isLockedActivity == false) {
+                                activeActionToken?.let { actionLock.complete(it) } ?: actionLock.reset()
+                                activeActionToken = null
+                                currentAction = null
+                                pendingChainSteps = emptyList()
                             }
                             val currentIdx = unlockedRooms.indexOf(selectedRoom).coerceAtLeast(0)
                             val nextRoom = unlockedRooms[(currentIdx + 1) % unlockedRooms.size]
@@ -942,12 +983,19 @@ fun PetModeScreen(
                         icon = AppIcons.Catio,
                         label = strings["pet.nav.catio"],
                         backgroundColor = if (selectedRoom == HouseRoom.OUTDOOR_CATIO) WarmAmberSoft else GhibliWashi,
-                        borderColor = if (selectedRoom == HouseRoom.OUTDOOR_CATIO) CatOrange else ShellBorder,
-                        enabled = !isBusyLocked,
+                        borderColor = if (selectedRoom == HouseRoom.OUTDOOR_CATIO) StrongBorder else ShellBorder,
+                        isActive = selectedRoom == HouseRoom.OUTDOOR_CATIO,
+                        enabled = !isNavLocked,
                         onClick = {
-                            if (actionLock.isBusy || latestCurrentAction != null || latestHideAndSeek.phase != HideAndSeekPhase.INACTIVE) {
+                            if (isNavLocked) {
                                 showBusyFeedback()
                                 return@RoundTopMenuButton
+                            }
+                            if (currentAction?.isLockedActivity == false) {
+                                activeActionToken?.let { actionLock.complete(it) } ?: actionLock.reset()
+                                activeActionToken = null
+                                currentAction = null
+                                pendingChainSteps = emptyList()
                             }
                             val nextRoom = if (selectedRoom == HouseRoom.OUTDOOR_CATIO) {
                                 HouseRoom.LIVING_ROOM
@@ -966,16 +1014,13 @@ fun PetModeScreen(
                         label = strings["pet.nav.cat_tv"],
                         backgroundColor = GhibliWashi,
                         borderColor = ShellBorder,
-                        enabled = !isBusyLocked,
+                        enabled = !isNavLocked,
                         onClick = {
-                            if (actionLock.isBusy || latestCurrentAction != null || latestHideAndSeek.phase != HideAndSeekPhase.INACTIVE) {
+                            if (isNavLocked) {
                                 showBusyFeedback()
                             } else {
                                 CatSoundEngine.playMenuNavigate()
-                                val unlocked = dispatchSecretEvent(SecretEvent.CatTvVisited)
-                                if (unlocked.isEmpty()) {
-                                    onNavigateCatTv()
-                                }
+                                onNavigateCatTv()
                             }
                         }
                     )
@@ -984,12 +1029,13 @@ fun PetModeScreen(
                         label = strings["pet.nav.studio"],
                         backgroundColor = WarmAmberSoft,
                         borderColor = ShellBorder,
-                        enabled = !isBusyLocked,
+                        enabled = !isNavLocked,
                         onClick = {
-                            if (actionLock.isBusy || latestCurrentAction != null || latestHideAndSeek.phase != HideAndSeekPhase.INACTIVE) {
+                            if (isNavLocked) {
                                 showBusyFeedback()
                             } else {
                                 CatSoundEngine.playMenuNavigate()
+                                studioInitialTab = 0
                                 showCustomizeDialog = true
                             }
                         }
@@ -1011,7 +1057,7 @@ fun PetModeScreen(
                     .fillMaxWidth()
                     .border(1.dp, ShellBorder, RoundedCornerShape(16.dp)),
                 shape = RoundedCornerShape(16.dp),
-                color = GhibliWashi
+                color = CatSurface
             ) {
                 Row(
                     modifier = Modifier
@@ -1023,9 +1069,17 @@ fun PetModeScreen(
                     Surface(
                         shape = RoundedCornerShape(12.dp),
                         color = WarmAmberSoft,
-                        modifier = Modifier.clickable {
-                            if (!isBusyLocked) showCustomizeDialog = true
-                        }
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable(role = Role.Button) {
+                                if (isNavLocked) {
+                                    showBusyFeedback()
+                                } else {
+                                    CatSoundEngine.playMenuNavigate()
+                                    studioInitialTab = 0
+                                    showCustomizeDialog = true
+                                }
+                            }
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -1051,12 +1105,17 @@ fun PetModeScreen(
                     Column(
                         modifier = Modifier
                             .weight(1f)
-                            .clickable {
-                                if (!isBusyLocked) {
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable(role = Role.Button) {
+                                if (isNavLocked) {
+                                    showBusyFeedback()
+                                } else {
+                                    CatSoundEngine.playJournalOpen()
                                     journalInitialTab = 0
                                     showJournalDialog = true
                                 }
                             }
+                            .padding(vertical = 2.dp)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -1068,8 +1127,11 @@ fun PetModeScreen(
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = CatBrownText,
-                                maxLines = 1
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
                             )
+                            Spacer(modifier = Modifier.width(6.dp))
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(3.dp)
@@ -1084,64 +1146,92 @@ fun PetModeScreen(
                                     text = stripUiEmojis(strings.moodTitle(liveMood)),
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = CatBrownText.copy(alpha = 0.78f),
+                                    color = MutedSlateText,
                                     maxLines = 1
                                 )
                             }
                         }
                         Spacer(modifier = Modifier.height(3.dp))
-                        LinearProgressIndicator(
-                            progress = { bondProgress },
-                            color = GhibliSakura,
-                            trackColor = GhibliSakuraSoft,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(6.dp)
-                                .clip(RoundedCornerShape(3.dp))
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            LinearProgressIndicator(
+                                progress = { bondProgress },
+                                color = GhibliSakura,
+                                trackColor = GhibliSakuraSoft,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(6.dp)
+                                    .clip(RoundedCornerShape(3.dp))
+                            )
+                            Text(
+                                text = if (bondLevel >= CutieKatProgression.MAX_BOND_LEVEL) {
+                                    "MAX"
+                                } else {
+                                    "${strings.formatNumber(xpInLevel)}/${strings.formatNumber(xpForNext)}"
+                                },
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MutedText,
+                                maxLines = 1
+                            )
+                        }
                     }
 
                     // Dynamic Weather Toggle Pill (Sunny Breeze -> Soft Rain -> Golden Hour -> Full Moon)
                     Surface(
                         shape = RoundedCornerShape(12.dp),
                         color = GhibliMatchaSoft,
-                        modifier = Modifier.clickable {
-                            val all = WorldWeather.entries
-                            val nextWeather = all[(all.indexOf(weather) + 1) % all.size]
-                            weather = nextWeather
-                            val nextNight = when (nextWeather) {
-                                WorldWeather.FULL_MOON -> true
-                                WorldWeather.SUNNY_BREEZE -> false
-                                else -> isWindowNight
-                            }
-                            isWindowNight = nextNight
-                            CatSoundEngine.playSoftPop()
-                            if (nextWeather == WorldWeather.FULL_MOON) {
-                                activeRareEvent = if (selectedRoom == HouseRoom.OUTDOOR_CATIO && Random.nextFloat() < 0.25f) {
-                                    RareWorldEvent.STAR_VISITOR
-                                } else {
-                                    RareWorldEvent.FULL_MOON_ZOOMIES
+                        modifier = Modifier
+                            .defaultMinSize(minWidth = 44.dp, minHeight = 36.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable(role = Role.Button) {
+                                val all = WorldWeather.entries
+                                val nextWeather = all[(all.indexOf(weather) + 1) % all.size]
+                                weather = nextWeather
+                                val nextNight = when (nextWeather) {
+                                    WorldWeather.FULL_MOON -> true
+                                    WorldWeather.SUNNY_BREEZE -> false
+                                    else -> isWindowNight
                                 }
-                            } else if (nextWeather == WorldWeather.GENTLE_RAIN && selectedRoom == HouseRoom.GARDEN_SUNROOM) {
-                                activeRareEvent = RareWorldEvent.RAIN_WINDOW_WATCH
+                                isWindowNight = nextNight
+                                CatSoundEngine.playSoftPop()
+                                storyToast = strings.format(
+                                    "pet.weather_toast",
+                                    "emoji" to "",
+                                    "title" to strings.weatherTitle(nextWeather),
+                                    "hint" to strings.weatherHint(nextWeather)
+                                )
+                                if (nextWeather == WorldWeather.FULL_MOON) {
+                                    activeRareEvent = if (selectedRoom == HouseRoom.OUTDOOR_CATIO && Random.nextFloat() < 0.25f) {
+                                        RareWorldEvent.STAR_VISITOR
+                                    } else {
+                                        RareWorldEvent.FULL_MOON_ZOOMIES
+                                    }
+                                } else if (nextWeather == WorldWeather.GENTLE_RAIN && selectedRoom == HouseRoom.GARDEN_SUNROOM) {
+                                    activeRareEvent = RareWorldEvent.RAIN_WINDOW_WATCH
+                                }
+                                val weatherCue = when (nextWeather) {
+                                    WorldWeather.GENTLE_RAIN -> EnvironmentalCue.RAIN_STARTED
+                                    WorldWeather.SUNNY_BREEZE -> EnvironmentalCue.SUN_RETURNED
+                                    WorldWeather.FULL_MOON -> EnvironmentalCue.FULL_MOON_ROSE
+                                    WorldWeather.GOLDEN_HOUR -> EnvironmentalCue.GOLDEN_HOUR_BEGAN
+                                }
+                                reactToEnvironment(weatherCue, weatherOverride = nextWeather, nightOverride = nextNight)
                             }
-                            val weatherCue = when (nextWeather) {
-                                WorldWeather.GENTLE_RAIN -> EnvironmentalCue.RAIN_STARTED
-                                WorldWeather.SUNNY_BREEZE -> EnvironmentalCue.SUN_RETURNED
-                                WorldWeather.FULL_MOON -> EnvironmentalCue.FULL_MOON_ROSE
-                                WorldWeather.GOLDEN_HOUR -> EnvironmentalCue.GOLDEN_HOUR_BEGAN
-                            }
-                            reactToEnvironment(weatherCue, weatherOverride = nextWeather, nightOverride = nextNight)
-                        }
                     ) {
-                        Icon(
-                            imageVector = AppIcons.iconForWeather(weather),
-                            contentDescription = stripUiEmojis(strings.weatherTitle(weather)),
-                            tint = CatBrownText,
-                            modifier = Modifier
-                                .padding(horizontal = 8.dp, vertical = 6.dp)
-                                .size(16.dp)
-                        )
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = AppIcons.iconForWeather(weather),
+                                contentDescription = stripUiEmojis(strings.weatherTitle(weather)),
+                                tint = CatBrownText,
+                                modifier = Modifier
+                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                                    .size(18.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -1743,14 +1833,25 @@ fun PetModeScreen(
                 }
             }
 
-            // Room identity & purpose pill in top-left corner (shows daily favorite bonus!)
+            // Room identity & purpose pill in top-left corner (tappable -> Rooms tab in Studio!)
             if (cameraPanFraction < 0.3f) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = GhibliWashi.copy(alpha = 0.88f),
+                    color = GhibliWashi.copy(alpha = 0.94f),
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .padding(10.dp)
+                        .border(1.dp, ShellBorder, RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable(role = Role.Button) {
+                            if (isNavLocked) {
+                                showBusyFeedback()
+                            } else {
+                                CatSoundEngine.playMenuNavigate()
+                                studioInitialTab = 1
+                                showCustomizeDialog = true
+                            }
+                        }
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
@@ -1787,22 +1888,22 @@ fun PetModeScreen(
                                 text = stripUiEmojis(strings.roomPurpose(selectedRoom)),
                                 fontSize = 9.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = CatBrownText.copy(alpha = 0.72f)
+                                color = MutedSlateText
                             )
                         }
                     }
                 }
             }
 
-            // Passive Hide-and-Seek prompt banner (only when actively waiting for player to tap hiding object)
-            if (hsPhase == HideAndSeekPhase.HIDING_WAIT_FOR_PLAYER && !isBusyLocked) {
+            // Passive Hide-and-Seek prompt banner (when actively waiting for player to tap hiding object)
+            if (hsPhase == HideAndSeekPhase.HIDING_WAIT_FOR_PLAYER) {
                 Surface(
                     shape = RoundedCornerShape(16.dp),
                     color = GhibliWashi.copy(alpha = 0.94f),
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .padding(horizontal = 12.dp, vertical = 10.dp)
-                        .border(1.5.dp, ShellBorder, RoundedCornerShape(16.dp))
+                        .border(1.dp, ShellBorder, RoundedCornerShape(16.dp))
                 ) {
                     Text(
                         text = stripUiEmojis(strings.format("pet.hiding_banner", "name" to displayName)),
@@ -1812,6 +1913,36 @@ fun PetModeScreen(
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                     )
+                }
+            }
+
+            // Story, weather & reward feedback toast at bottom of room stage
+            AnimatedVisibility(
+                visible = storyToast != null && hsPhase != HideAndSeekPhase.HIDING_WAIT_FOR_PLAYER,
+                enter = fadeIn(),
+                exit = fadeOut(),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
+            ) {
+                storyToast?.let { toastMsg ->
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = GhibliWashi.copy(alpha = 0.95f),
+                        shadowElevation = 4.dp,
+                        modifier = Modifier
+                            .border(1.dp, ShellBorder, RoundedCornerShape(16.dp))
+                            .clickable { storyToast = null }
+                    ) {
+                        Text(
+                            text = stripUiEmojis(toastMsg),
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = CatBrownText,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                        )
+                    }
                 }
             }
 
@@ -1825,7 +1956,7 @@ fun PetModeScreen(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .padding(10.dp)
-                        .border(1.5.dp, ShellBorder, RoundedCornerShape(16.dp))
+                        .border(1.dp, ShellBorder, RoundedCornerShape(16.dp))
                 ) {
                     Column(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -1896,9 +2027,9 @@ fun PetModeScreen(
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .border(1.5.dp, ShellBorder, RoundedCornerShape(22.dp)),
+                    .border(1.dp, ShellBorder, RoundedCornerShape(22.dp)),
                 shape = RoundedCornerShape(22.dp),
-                color = GhibliWashi
+                color = CatSurface
             ) {
                 if (isVerticalGrid) {
                     Column(
@@ -2051,6 +2182,7 @@ fun PetModeScreen(
             selectedRoom = selectedRoom,
             pawCoins = pawCoins,
             unlockedIds = unlockedIds,
+            initialTab = studioInitialTab,
             appLanguage = appLanguage,
             onSelectLanguage = onSelectLanguage,
             onUnlockItem = onUnlockItem,
@@ -4725,6 +4857,7 @@ internal fun CatCustomizationDialog(
     selectedRoom: HouseRoom,
     pawCoins: Int,
     unlockedIds: Set<String>,
+    initialTab: Int = 0,
     appLanguage: AppLanguage = AppLanguage.DEFAULT,
     onSelectLanguage: (AppLanguage) -> Unit = {},
     onUnlockItem: (String, Int) -> Boolean,
@@ -4735,7 +4868,7 @@ internal fun CatCustomizationDialog(
     onDismiss: () -> Unit
 ) {
     val strings = LocalStrings.current
-    var selectedTab by remember { mutableIntStateOf(0) }
+    var selectedTab by remember(initialTab) { mutableIntStateOf(initialTab) }
     var unlockHint by remember { mutableStateOf<String?>(null) }
     val tabs = listOf(
         stripUiEmojis(strings["studio.tab.cats"]),
@@ -4774,17 +4907,17 @@ internal fun CatCustomizationDialog(
     ) {
         Surface(
             modifier = Modifier
-                .fillMaxWidth(0.92f)
+                .fillMaxWidth(0.94f)
+                .fillMaxHeight(0.88f)
                 .clip(RoundedCornerShape(28.dp))
-                .border(2.dp, ShellBorder, RoundedCornerShape(28.dp)),
+                .border(1.5.dp, ShellBorder, RoundedCornerShape(28.dp)),
             shape = RoundedCornerShape(28.dp),
-            color = GhibliWashi
+            color = CatSurface
         ) {
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp)
-                    .verticalScroll(rememberScrollState()),
+                    .fillMaxSize()
+                    .padding(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Row(
@@ -4794,7 +4927,8 @@ internal fun CatCustomizationDialog(
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.weight(1f)
                     ) {
                         Icon(
                             imageVector = AppIcons.Studio,
@@ -4804,32 +4938,62 @@ internal fun CatCustomizationDialog(
                         )
                         Text(
                             text = stripUiEmojis(strings["studio.title"]),
-                            fontSize = 20.sp,
+                            fontSize = 19.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = CatBrownText
+                            color = CatBrownText,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = WarmAmberSoft
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = WarmAmberSoft
                         ) {
-                            Icon(
-                                imageVector = AppIcons.Coins,
-                                contentDescription = null,
-                                tint = GhibliGold,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = strings.formatNumber(pawCoins),
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 14.sp,
-                                color = CatBrownText
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = AppIcons.Coins,
+                                    contentDescription = null,
+                                    tint = GhibliGold,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = strings.formatNumber(pawCoins),
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 14.sp,
+                                    color = CatBrownText
+                                )
+                            }
+                        }
+                        Surface(
+                            shape = CircleShape,
+                            color = GhibliWashi,
+                            modifier = Modifier
+                                .size(38.dp)
+                                .border(1.dp, ShellBorder, CircleShape)
+                                .clip(CircleShape)
+                                .semantics { contentDescription = strings["common.close"] }
+                                .clickable(role = Role.Button) {
+                                    CatSoundEngine.playMenuNavigate()
+                                    onDismiss()
+                                }
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = AppIcons.Close,
+                                    contentDescription = null,
+                                    tint = CatBrownText,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -4841,7 +5005,7 @@ internal fun CatCustomizationDialog(
                     shape = RoundedCornerShape(20.dp),
                     color = selectedRoom.wallColor,
                     modifier = Modifier
-                        .size(116.dp)
+                        .size(104.dp)
                         .border(2.dp, propColor, RoundedCornerShape(20.dp))
                 ) {
                     Box(
@@ -4901,15 +5065,28 @@ internal fun CatCustomizationDialog(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(10.dp))
 
-                when (selectedTab) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                ) {
+                    when (selectedTab) {
+                        0, 1, 2 -> {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .verticalScroll(rememberScrollState()),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                when (selectedTab) {
                     0 -> {
                         Text(
                             text = strings["studio.pick_cat_hint"],
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 12.sp,
-                            color = CatBrownText.copy(alpha = 0.8f),
+                            color = MutedSlateText,
                             modifier = Modifier
                                 .align(Alignment.Start)
                                 .padding(bottom = 6.dp)
@@ -4927,8 +5104,8 @@ internal fun CatCustomizationDialog(
                                     .padding(vertical = 4.dp)
                                     .clip(RoundedCornerShape(16.dp))
                                     .border(
-                                        width = if (isSelected) 2.dp else 0.dp,
-                                        color = if (isSelected) CatOrange else Color.Transparent,
+                                        width = if (isSelected) 2.dp else 1.dp,
+                                        color = if (isSelected) StrongBorder else ShellBorder,
                                         shape = RoundedCornerShape(16.dp)
                                     )
                                     .clickable {
@@ -4949,7 +5126,7 @@ internal fun CatCustomizationDialog(
                                         }
                                     },
                                 shape = RoundedCornerShape(16.dp),
-                                color = CatSurface
+                                color = GhibliWashi
                             ) {
                                 Row(
                                     modifier = Modifier
@@ -4961,7 +5138,7 @@ internal fun CatCustomizationDialog(
                                         modifier = Modifier
                                             .size(52.dp)
                                             .clip(RoundedCornerShape(14.dp))
-                                            .background(Color.White.copy(alpha = 0.65f))
+                                            .background(CatSurface)
                                             .padding(4.dp),
                                         contentAlignment = Alignment.Center
                                     ) {
@@ -4987,7 +5164,7 @@ internal fun CatCustomizationDialog(
                                         Text(
                                             text = strings.catSubtitle(profile),
                                             fontSize = 12.sp,
-                                            color = CatBrownText.copy(alpha = 0.75f)
+                                            color = MutedSlateText
                                         )
                                     }
                                     if (isSelected || isUnlocked) {
@@ -5035,8 +5212,8 @@ internal fun CatCustomizationDialog(
                                     .padding(vertical = 4.dp)
                                     .clip(RoundedCornerShape(16.dp))
                                     .border(
-                                        width = if (isSelected) 2.dp else 0.dp,
-                                        color = if (isSelected) CatOrange else Color.Transparent,
+                                        width = if (isSelected) 2.dp else 1.dp,
+                                        color = if (isSelected) StrongBorder else ShellBorder,
                                         shape = RoundedCornerShape(16.dp)
                                     )
                                     .clickable {
@@ -5057,7 +5234,7 @@ internal fun CatCustomizationDialog(
                                         }
                                     },
                                 shape = RoundedCornerShape(16.dp),
-                                color = CatSurface
+                                color = GhibliWashi
                             ) {
                                 Row(
                                     modifier = Modifier.padding(12.dp),
@@ -5065,7 +5242,7 @@ internal fun CatCustomizationDialog(
                                 ) {
                                     Surface(
                                         shape = RoundedCornerShape(12.dp),
-                                        color = Color.White.copy(alpha = 0.72f),
+                                        color = CatSurface,
                                         modifier = Modifier.size(40.dp)
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
@@ -5088,7 +5265,7 @@ internal fun CatCustomizationDialog(
                                         Text(
                                             text = stripUiEmojis(strings.roomSubtitle(room)),
                                             fontSize = 12.sp,
-                                            color = CatBrownText.copy(alpha = 0.75f)
+                                            color = MutedSlateText
                                         )
                                     }
                                     if (isSelected || isUnlocked) {
@@ -5177,25 +5354,31 @@ internal fun CatCustomizationDialog(
                         )
                     }
 
-                    3 -> {
-                        Text(
-                            text = strings["onboarding.settings_subtitle"],
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 12.sp,
-                            color = CatBrownText.copy(alpha = 0.8f),
-                            modifier = Modifier
-                                .align(Alignment.Start)
-                                .padding(bottom = 8.dp)
-                        )
-                        LanguagePickerGrid(
-                            selectedLanguage = appLanguage,
-                            onSelectLanguage = onSelectLanguage,
-                            maxGridHeight = 320.dp
-                        )
+                                }
+                            }
+                        }
+
+                        3 -> {
+                            Column(modifier = Modifier.fillMaxSize()) {
+                                Text(
+                                    text = strings["onboarding.settings_subtitle"],
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 12.sp,
+                                    color = MutedSlateText,
+                                    modifier = Modifier.padding(bottom = 8.dp)
+                                )
+                                LanguagePickerGrid(
+                                    selectedLanguage = appLanguage,
+                                    onSelectLanguage = onSelectLanguage,
+                                    maxGridHeight = 420.dp,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
                 ModernPrimaryButton(
                     text = strings["studio.done_button"],
@@ -5237,15 +5420,15 @@ private fun ColorSwatchRow(
                         .clip(CircleShape)
                         .background(swatch.color)
                         .border(
-                            width = if (isSelected) 3.5.dp else 1.5.dp,
-                            color = if (isSelected) CatBrownText else Color.Gray.copy(alpha = 0.4f),
+                            width = if (isSelected) 3.dp else 1.5.dp,
+                            color = if (isSelected) StrongBorder else ShellBorder,
                             shape = CircleShape
                         ),
                     contentAlignment = Alignment.Center
                 ) {
                     if (isSelected) {
                         val luma = swatch.color.red * 0.299f + swatch.color.green * 0.587f + swatch.color.blue * 0.114f
-                        val checkColor = if (luma > 0.72f) CatBrownText else Color.White
+                        val checkColor = if (luma > 0.72f) CatBrownText else GhibliWashi
                         Icon(
                             imageVector = AppIcons.Check,
                             contentDescription = null,
@@ -5256,7 +5439,7 @@ private fun ColorSwatchRow(
                         Icon(
                             imageVector = AppIcons.Lock,
                             contentDescription = null,
-                            tint = Color.White,
+                            tint = GhibliWashi,
                             modifier = Modifier.size(16.dp)
                         )
                     }
@@ -5287,15 +5470,17 @@ private fun RoundTopMenuButton(
     borderColor: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    isActive: Boolean = false
 ) {
     ModernTopNavButton(
         icon = icon,
         label = stripUiEmojis(label),
         containerColor = backgroundColor,
-        accentBorderColor = borderColor.copy(alpha = 0.78f),
+        accentBorderColor = borderColor,
         onClick = onClick,
         modifier = modifier,
-        enabled = enabled
+        enabled = enabled,
+        isActive = isActive
     )
 }

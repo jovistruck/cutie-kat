@@ -9,6 +9,7 @@ import com.example.catgames.CatTvAntic
 import com.example.catgames.CatTvChannel
 import com.example.catgames.CollectibleSticker
 import com.example.catgames.ColorSwatch
+import com.example.catgames.CutieKatProgression
 import com.example.catgames.HouseRoom
 import com.example.catgames.PetAction
 import com.example.catgames.RareWorldEvent
@@ -420,7 +421,7 @@ class LocalizedStrings(
     fun seasonTitle(season: SeasonalTheme): String = get("season.${season.id}")
 
     fun bondTitle(level: Int): String {
-        val idx = level.coerceIn(1, 10)
+        val idx = CutieKatProgression.bondTitleIndexForLevel(level)
         return get("bond.title.$idx")
     }
 

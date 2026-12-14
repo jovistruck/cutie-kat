@@ -7,7 +7,19 @@ import com.example.catgames.ui.theme.CatCream
 import com.example.catgames.ui.theme.CatOrange
 import com.example.catgames.ui.theme.CatSurface
 import com.example.catgames.ui.theme.GhibliWashi
+import com.example.catgames.ui.theme.MutedSlateText
+import com.example.catgames.ui.theme.MutedText
+import com.example.catgames.ui.theme.ShellBorder
+import com.example.catgames.ui.theme.StrongBorder
 import com.example.catgames.ui.theme.WarmAmberSoft
+import com.example.catgames.ui.theme.WarmBorder
+import com.example.catgames.ui.theme.WarmElevatedSurface
+import com.example.catgames.ui.theme.WarmMainBackground
+import com.example.catgames.ui.theme.WarmMutedText
+import com.example.catgames.ui.theme.WarmPrimaryText
+import com.example.catgames.ui.theme.WarmSecondarySurface
+import com.example.catgames.ui.theme.WarmSecondaryText
+import com.example.catgames.ui.theme.WarmStrongBorder
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -219,7 +231,35 @@ class PolishAndLayoutTest {
             return (maxOf(l1, l2) + 0.05) / (minOf(l1, l2) + 0.05)
         }
 
-        assertEquals(Color.White, GhibliWashi)
+        // Verify exact Warm Cosy UI Palette hex tokens & aliases
+        assertEquals(Color(0xFFF8F5F0), WarmMainBackground)
+        assertEquals(Color(0xFFF2ECE3), WarmSecondarySurface)
+        assertEquals(Color(0xFFFFFDF9), WarmElevatedSurface)
+        assertEquals(Color(0xFFD8CEC0), WarmBorder)
+        assertEquals(Color(0xFFC4B8A7), WarmStrongBorder)
+        assertEquals(Color(0xFF36312B), WarmPrimaryText)
+        assertEquals(Color(0xFF6C645B), WarmSecondaryText)
+        assertEquals(Color(0xFF9A9288), WarmMutedText)
+
+        assertEquals(WarmMainBackground, CatCream)
+        assertEquals(WarmSecondarySurface, CatSurface)
+        assertEquals(WarmElevatedSurface, GhibliWashi)
+        assertEquals(WarmBorder, ShellBorder)
+        assertEquals(WarmStrongBorder, StrongBorder)
+        assertEquals(WarmPrimaryText, CatBrownText)
+        assertEquals(WarmSecondaryText, MutedSlateText)
+        assertEquals(WarmMutedText, MutedText)
+
+        // All 7 seasonal palettes share the warm cosy background/surface/border foundation without pure white
+        SeasonalTheme.entries.forEach { season ->
+            val sp = seasonalPaletteFor(season)
+            assertEquals("Season $season background must match WarmMainBackground", WarmMainBackground, sp.background)
+            assertEquals("Season $season surface must match WarmElevatedSurface", WarmElevatedSurface, sp.surface)
+            assertEquals("Season $season surfaceVariant must match WarmSecondarySurface", WarmSecondarySurface, sp.surfaceVariant)
+            assertEquals("Season $season border must match WarmBorder", WarmBorder, sp.border)
+            assertFalse("Season $season background must not be pure #FFFFFF", sp.background == Color.White)
+            assertFalse("Season $season surface must not be pure #FFFFFF", sp.surface == Color.White)
+        }
 
         val (_, creamSat, creamVal) = hsvOf(CatCream)
         val (_, surfaceSat, surfaceVal) = hsvOf(CatSurface)
@@ -235,8 +275,12 @@ class PolishAndLayoutTest {
         assertTrue("WarmAmberSoft hue must stay warm beige ($beigeHue deg)", beigeHue in 20f..48f)
         assertTrue("WarmAmberSoft must remain whisper-soft ($beigeSat, $beigeVal)", beigeSat < 0.14f && beigeVal > 0.90f)
 
-        assertTrue("Ink on white contrast >= 10.0", contrastRatio(CatBrownText, GhibliWashi) >= 10.0)
-        assertTrue("Ink on CatCream contrast >= 10.0", contrastRatio(CatBrownText, CatCream) >= 10.0)
+        assertTrue("Primary ink on elevated surface contrast >= 10.0", contrastRatio(CatBrownText, GhibliWashi) >= 10.0)
+        assertTrue("Primary ink on main background contrast >= 10.0", contrastRatio(CatBrownText, CatCream) >= 10.0)
+        assertTrue("Primary ink on secondary surface contrast >= 10.0", contrastRatio(CatBrownText, CatSurface) >= 10.0)
+        assertTrue("Secondary text on elevated surface WCAG AA >= 4.5", contrastRatio(MutedSlateText, GhibliWashi) >= 4.5)
+        assertTrue("Secondary text on main background WCAG AA >= 4.5", contrastRatio(MutedSlateText, CatCream) >= 4.5)
+        assertTrue("Secondary text on secondary surface WCAG AA >= 4.5", contrastRatio(MutedSlateText, CatSurface) >= 4.5)
     }
 
     @Test

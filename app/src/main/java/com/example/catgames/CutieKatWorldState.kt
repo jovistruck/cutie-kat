@@ -270,6 +270,8 @@ data class PetReactionOutcome(
 
 object CutieKatProgression {
 
+    const val MAX_BOND_LEVEL = 100
+
     private val bondTitles = listOf(
         "Shy New Friend",
         "Curious Neighbor",
@@ -280,16 +282,41 @@ object CutieKatProgression {
         "Secret Keeper",
         "Yanaka Confidant",
         "Moonlight Playmate",
-        "Ghibli Spirit Bond"
+        "Ghibli Spirit Bond",
+        "Lantern Hearth Keeper",
+        "Sakura Breeze Guardian",
+        "Starlight Whisker Sage",
+        "Cat City Luminary",
+        "Eternal Furrballs Legend"
     )
 
     /**
-     * Smooth progressive bond levels (1..20) where each level needs slightly more affection.
+     * Smooth, non-regressive bond progression (Lv 1..100).
+     * Early levels (1..19) retain the exact original XP thresholds so existing players never lose levels.
      */
+    fun xpNeededForLevel(level: Int): Int {
+        val l = level.coerceIn(1, MAX_BOND_LEVEL - 1)
+        return when {
+            l <= 19 -> 30 + (l - 1) * 15
+            l <= 49 -> 300 + (l - 19) * 20
+            l <= 74 -> 900 + (l - 49) * 30
+            else -> 1650 + (l - 74) * 40
+        }
+    }
+
+    fun totalXpForLevel(level: Int): Int {
+        val target = level.coerceIn(1, MAX_BOND_LEVEL)
+        var total = 0
+        for (l in 1 until target) {
+            total += xpNeededForLevel(l)
+        }
+        return total
+    }
+
     fun bondLevelFromXp(affectionXp: Int): Int {
         var remaining = affectionXp.coerceAtLeast(0)
         var level = 1
-        while (level < 20) {
+        while (level < MAX_BOND_LEVEL) {
             val needed = xpNeededForLevel(level)
             if (remaining < needed) break
             remaining -= needed
@@ -298,15 +325,34 @@ object CutieKatProgression {
         return level
     }
 
-    fun xpNeededForLevel(level: Int): Int {
-        val clamped = level.coerceIn(1, 20)
-        return 30 + (clamped - 1) * 15
+    fun xpIntoCurrentLevel(affectionXp: Int): Int {
+        var remaining = affectionXp.coerceAtLeast(0)
+        var level = 1
+        while (level < MAX_BOND_LEVEL) {
+            val needed = xpNeededForLevel(level)
+            if (remaining < needed) return remaining
+            remaining -= needed
+            level++
+        }
+        return 0
+    }
+
+    fun xpNeededForNextLevel(affectionXp: Int): Int {
+        var remaining = affectionXp.coerceAtLeast(0)
+        var level = 1
+        while (level < MAX_BOND_LEVEL) {
+            val needed = xpNeededForLevel(level)
+            if (remaining < needed) return needed
+            remaining -= needed
+            level++
+        }
+        return 0
     }
 
     fun bondProgressInLevel(affectionXp: Int): Float {
         var remaining = affectionXp.coerceAtLeast(0)
         var level = 1
-        while (level < 20) {
+        while (level < MAX_BOND_LEVEL) {
             val needed = xpNeededForLevel(level)
             if (remaining < needed) {
                 return (remaining.toFloat() / needed.toFloat()).coerceIn(0f, 1f)
@@ -317,9 +363,25 @@ object CutieKatProgression {
         return 1f
     }
 
-    fun bondTitleForLevel(level: Int): String {
-        val idx = ((level - 1) / 2).coerceIn(0, bondTitles.lastIndex)
-        return bondTitles[idx]
+    fun bondTitleIndexForLevel(level: Int): Int {
+        val clamped = level.coerceIn(1, MAX_BOND_LEVEL)
+        return when {
+            clamped <= 20 -> ((clamped - 1) / 2) + 1
+            clamped <= 35 -> 11
+            clamped <= 50 -> 12
+            clamped <= 65 -> 13
+            clamped <= 84 -> 14
+            else -> 15
+        }
+    }
+
+    fun bondTitleForLevel(level: Int): String = bondTitles[bondTitleIndexForLevel(level) - 1]
+
+    fun levelUpCoinBonus(reachedLevel: Int): Int = when {
+        reachedLevel >= MAX_BOND_LEVEL -> 100
+        reachedLevel % 10 == 0 -> 30
+        reachedLevel % 5 == 0 -> 15
+        else -> 5
     }
 
     /**

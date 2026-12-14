@@ -479,7 +479,7 @@ class CatDoublerStateTest {
             "SecretCatalog validation failed: ${validationErrors.joinToString("; ")}",
             validationErrors.isEmpty()
         )
-        org.junit.Assert.assertEquals(126, SecretCatalog.allSecrets.size)
+        org.junit.Assert.assertEquals(135, SecretCatalog.allSecrets.size)
         org.junit.Assert.assertEquals(6, SecretRarity.entries.size)
         org.junit.Assert.assertEquals(11, SecretCategory.entries.size)
         org.junit.Assert.assertTrue(SecretRarity.MYTHICAL.isPrismatic)
@@ -494,25 +494,30 @@ class CatDoublerStateTest {
             "Midnight Movie Cat", "Invisible Audience", "Forgotten Toy Discovery", "Master Lounger",
             "Sofa Circuit", "Living Room Speedrun", "Phantom Pawprints", "Secret Nap Champion",
             "King of the Living Room", "Hidden Compartment", "Ghost of the Sofa", "Rainy Lamp Cuddle",
+            "Sakura Cushion Biscuits",
             "Under the Bed", "Pillow Tester", "Curtain Peek", "Blanket Nest", "Moonlight Cat",
             "Wardrobe Wanderer", "Nightstand Investigator", "Dream Chaser", "Cozy Corner",
             "Sleepy Stretch", "Early Bird", "Midnight Patrol", "Dream Walker", "Bedtime Acrobat",
             "Lost Sock Hunter", "Night Owl", "Master of Naps", "Secret Sleeper", "Star Gazer",
             "Guardian of Dreams", "Closet Conqueror", "Dream Realm Visitor", "Warm Bedtime Milk",
+            "Starlit Greeble Watch",
             "Sunbathing Expert", "Leaf Chaser", "Plant Inspector", "Butterfly Watcher",
             "Warm Spot Finder", "Pot Peek", "Water Drop Hunter", "Fern Friend", "Garden Explorer",
             "Green Pawprints", "Bloom Watcher", "Pollinator Patrol", "Butterfly Whisperer",
             "Secret Sprout", "Rainy Day Cat", "Hidden Bloom", "Jungle Explorer",
             "Keeper of the Sunroom", "Rare Orchid Observer", "Spirit of the Garden",
             "Golden Butterfly Encounter", "Rainbow Bloom Discovery", "Moonbeam Conservatory",
+            "Sunlit Conservatory Yawn", "Sunbeam Mote Paws",
             "Throne Tester", "Tunnel Traveller", "Castle Scout", "Royal Napper",
             "Secret Tunnel Route", "Palace Parade", "Tower Climber", "Hidden Alcove",
             "Royal Explorer", "Banner Watcher", "Castle Champion", "Royal Guard",
             "Ancient Pawprint", "Heir to the Throne", "Palace Legend", "Crown of Furrballs",
             "Royal Coronation", "True Ruler of the Palace", "Moonlit Chandelier", "Sakura Court Waltz",
+            "Velvet Court Play Bow",
             "Birdwatcher's Paradise", "Visitor from the Stars",
-            "Cedar Breeze Napper", "Stardust Lookout",
-            "Amber Sanctuary"
+            "Cedar Breeze Napper", "Stardust Lookout", "Lantern-Lit Tail Chase",
+            "Rooftop Bunny Hops",
+            "Amber Sanctuary", "Raindrop Kitty Loaf", "Whisker Sunwash"
         ).forEach { expectedTitle ->
             org.junit.Assert.assertTrue("Missing expected secret: $expectedTitle", expectedTitle in titles)
         }
@@ -529,16 +534,16 @@ class CatDoublerStateTest {
         // Progress math
         val summary = SecretCatalog.progressSummary(discovered)
         org.junit.Assert.assertEquals(2, summary.foundCount)
-        org.junit.Assert.assertEquals(126, summary.totalCount)
-        org.junit.Assert.assertEquals(124, summary.remainingCount)
+        org.junit.Assert.assertEquals(135, summary.totalCount)
+        org.junit.Assert.assertEquals(133, summary.remainingCount)
         org.junit.Assert.assertEquals(1, summary.discoveredByRarity[SecretRarity.COMMON])
         org.junit.Assert.assertEquals(1, summary.discoveredByRarity[SecretRarity.MYTHICAL])
         org.junit.Assert.assertEquals(0, summary.discoveredByRarity[SecretRarity.LEGENDARY])
 
-        // All view shows 2 discovered + 124 uniform undiscovered placeholders
+        // All view shows 2 discovered + 133 uniform undiscovered placeholders
         val allView = SecretCatalog.filterForJournal(discovered, records, SecretStatusFilter.ALL, null, null)
         org.junit.Assert.assertEquals(2, allView.discoveredSecrets.size)
-        org.junit.Assert.assertEquals(124, allView.undiscoveredPlaceholderCount)
+        org.junit.Assert.assertEquals(133, allView.undiscoveredPlaceholderCount)
         org.junit.Assert.assertFalse(allView.hiddenDueToSpoilerSafeFilter)
 
         // Filtering by Mythical MUST show ONLY discovered Mythical secrets and ZERO locked placeholders!
@@ -683,6 +688,7 @@ class CatDoublerStateTest {
         run(SecretEvent.DecorTapped, HouseRoom.LIVING_ROOM, night = true, lampOn = false)
         run(SecretEvent.HidingSpotEntered(0, false), HouseRoom.LIVING_ROOM, night = true) // Ghost of the Sofa!
         run(SecretEvent.Petted(isTailPet = false, isSleeping = false), HouseRoom.LIVING_ROOM, weather = WorldWeather.GENTLE_RAIN, lampOn = true, streak = 3) // Rainy Lamp Cuddle!
+        run(SecretEvent.ActionTriggered(PetAction.KNEADING), HouseRoom.LIVING_ROOM, weather = WorldWeather.SUNNY_BREEZE, acc = CatAccessory.SAKURA_RIBBON) // Sakura Cushion Biscuits!
 
         // ===== 2. BEDROOM (22) =====
         run(SecretEvent.HidingSpotEntered(0, false), HouseRoom.SUNNY_BEDROOM)
@@ -709,6 +715,7 @@ class CatDoublerStateTest {
         run(SecretEvent.HideAndSeekFound(1), HouseRoom.SUNNY_BEDROOM, acc = CatAccessory.SAKURA_RIBBON)
         run(SecretEvent.ActionTriggered(PetAction.SLEEP_NAP), HouseRoom.SUNNY_BEDROOM, weather = WorldWeather.GENTLE_RAIN, night = true)
         run(SecretEvent.ActionTriggered(PetAction.FEED_MILK), HouseRoom.SUNNY_BEDROOM, lampOn = true, night = true)
+        run(SecretEvent.ActionTriggered(PetAction.STARE_AT_NOTHING), HouseRoom.SUNNY_BEDROOM, lampOn = false, night = true)
 
         // ===== 3. GARDEN SUNROOM (22) =====
         run(SecretEvent.ActionTriggered(PetAction.ROLL), HouseRoom.GARDEN_SUNROOM, weather = WorldWeather.SUNNY_BREEZE)
@@ -735,6 +742,8 @@ class CatDoublerStateTest {
         run(SecretEvent.RareEventCaught(RareWorldEvent.GOLDEN_BUTTERFLY), HouseRoom.GARDEN_SUNROOM)
         run(SecretEvent.ActionTriggered(PetAction.RAINBOW_ZOOMIES), HouseRoom.GARDEN_SUNROOM, weather = WorldWeather.SUNNY_BREEZE)
         run(SecretEvent.Petted(false, false), HouseRoom.GARDEN_SUNROOM, weather = WorldWeather.FULL_MOON, lampOn = false, streak = 3)
+        run(SecretEvent.ActionTriggered(PetAction.BIG_YAWN), HouseRoom.GARDEN_SUNROOM, weather = WorldWeather.GOLDEN_HOUR)
+        run(SecretEvent.ActionTriggered(PetAction.PAW_AIR), HouseRoom.GARDEN_SUNROOM, weather = WorldWeather.SUNNY_BREEZE, night = false)
 
         // ===== 4. CAT PALACE (18) =====
         run(SecretEvent.DecorTapped, HouseRoom.ROYAL_CASTLE) // Throne Tester
@@ -756,6 +765,7 @@ class CatDoublerStateTest {
         run(SecretEvent.ActionTriggered(PetAction.FEED_MILK), HouseRoom.ROYAL_CASTLE, acc = CatAccessory.KING_CROWN)
         run(SecretEvent.HideAndSeekFound(0), HouseRoom.ROYAL_CASTLE, acc = CatAccessory.KING_CROWN, weather = WorldWeather.FULL_MOON)
         run(SecretEvent.ActionTriggered(PetAction.ROYAL_STRETCH), HouseRoom.ROYAL_CASTLE, weather = WorldWeather.GOLDEN_HOUR, lampOn = true, acc = CatAccessory.SAKURA_RIBBON)
+        run(SecretEvent.ActionTriggered(PetAction.PLAY_BOW), HouseRoom.ROYAL_CASTLE, lampOn = true)
 
         // ===== 5. OUTDOOR CATIO (19) =====
         run(SecretEvent.ActionTriggered(PetAction.CATIO_TUBE), HouseRoom.OUTDOOR_CATIO)
@@ -776,6 +786,8 @@ class CatDoublerStateTest {
         run(SecretEvent.RareEventCaught(RareWorldEvent.STAR_VISITOR), HouseRoom.OUTDOOR_CATIO, night = true)
         run(SecretEvent.ActionTriggered(PetAction.SLEEP_NAP), HouseRoom.OUTDOOR_CATIO, weather = WorldWeather.SUNNY_BREEZE)
         run(SecretEvent.Petted(false, false), HouseRoom.OUTDOOR_CATIO, night = true, acc = CatAccessory.STARLIGHT_SCARF, streak = 3)
+        run(SecretEvent.ActionTriggered(PetAction.TAIL_CHASE), HouseRoom.OUTDOOR_CATIO, lampOn = true, night = true)
+        run(SecretEvent.ActionTriggered(PetAction.EXCITED_HOP), HouseRoom.OUTDOOR_CATIO, weather = WorldWeather.SUNNY_BREEZE, night = false)
 
         // ===== 6. GLOBAL / CROSS-ROOM (15) =====
         run(SecretEvent.ActionCompleted(PetAction.SHOWER_BREAK), HouseRoom.LIVING_ROOM)
@@ -788,6 +800,8 @@ class CatDoublerStateTest {
         run(SecretEvent.Petted(false, false), HouseRoom.LIVING_ROOM, weather = WorldWeather.FULL_MOON, lampOn = false, favRoom = true, streak = 15)
         run(SecretEvent.ActionTriggered(PetAction.FEED_MILK), HouseRoom.LIVING_ROOM, lampOn = false, night = true)
         run(SecretEvent.Petted(false, false), HouseRoom.LIVING_ROOM, weather = WorldWeather.GOLDEN_HOUR, favRoom = true, streak = 3)
+        run(SecretEvent.ActionTriggered(PetAction.CAT_LOAF), HouseRoom.LIVING_ROOM, weather = WorldWeather.GENTLE_RAIN, favRoom = true)
+        run(SecretEvent.ActionTriggered(PetAction.GROOM_PAW), HouseRoom.LIVING_ROOM, weather = WorldWeather.SUNNY_BREEZE, night = false, favRoom = true)
         run(SecretEvent.ProgressMilestoneCheck, HouseRoom.LIVING_ROOM, xp = 2500) // Bond Lv 10+ & 25+ secrets!
 
         val missing = SecretCatalog.allSecrets.map { it.id }.toSet() - discovered
@@ -1337,6 +1351,83 @@ class CatDoublerStateTest {
         // 7. Every PetAction provides a non-blank busy label
         PetAction.entries.forEach { action ->
             org.junit.Assert.assertTrue("busyLabel for $action must not be blank", action.busyLabel.isNotBlank())
+        }
+    }
+
+    @Test
+    fun expandedBondProgression_scalesSmoothlyTo100AndPreservesAllExistingPlayers() {
+        assertEquals(100, CutieKatProgression.MAX_BOND_LEVEL)
+
+        // Strictly increasing per-level XP without abrupt spikes across Lv 1..99
+        for (lvl in 1 until CutieKatProgression.MAX_BOND_LEVEL - 1) {
+            val cur = CutieKatProgression.xpNeededForLevel(lvl)
+            val next = CutieKatProgression.xpNeededForLevel(lvl + 1)
+            org.junit.Assert.assertTrue("Level ${lvl + 1} XP ($next) must exceed Level $lvl XP ($cur)", next > cur)
+            val ratio = next.toFloat() / cur.toFloat()
+            org.junit.Assert.assertTrue("Level $lvl -> ${lvl + 1} spike too steep (ratio=$ratio)", ratio <= 1.50f)
+            if (lvl >= 10) {
+                org.junit.Assert.assertTrue("Mid/late transition $lvl -> ${lvl + 1} must stay smooth (ratio=$ratio)", ratio <= 1.10f)
+            }
+        }
+
+        // Exact backward compatibility against the legacy 20-level linear curve for every XP value
+        fun legacy20LevelFromXp(xp: Int): Int {
+            var remaining = xp.coerceAtLeast(0)
+            var level = 1
+            while (level < 20) {
+                val needed = 30 + (level - 1) * 15
+                if (remaining < needed) break
+                remaining -= needed
+                level++
+            }
+            return level
+        }
+
+        val boundaryXps = (0..120_000 step 15).toList() + listOf(29, 30, 3134, 3135, 3136, 107_934, 107_935, 999_999)
+        boundaryXps.forEach { xp ->
+            val oldLvl = legacy20LevelFromXp(xp)
+            val newLvl = CutieKatProgression.bondLevelFromXp(xp)
+            org.junit.Assert.assertTrue(
+                "Existing player with $xp XP must never lose levels (old=$oldLvl, new=$newLvl)",
+                newLvl >= oldLvl
+            )
+            if (xp < 3135) {
+                assertEquals("Pre-Lv20 boundary must stay exact at xp=$xp", oldLvl, newLvl)
+            }
+        }
+
+        assertEquals(0, CutieKatProgression.totalXpForLevel(1))
+        assertEquals(3135, CutieKatProgression.totalXpForLevel(20))
+        val maxTotalXp = CutieKatProgression.totalXpForLevel(100)
+        assertEquals(107_935, maxTotalXp)
+        assertEquals(100, CutieKatProgression.bondLevelFromXp(maxTotalXp))
+        assertEquals(100, CutieKatProgression.bondLevelFromXp(maxTotalXp + 50_000))
+        assertEquals(1f, CutieKatProgression.bondProgressInLevel(maxTotalXp), 0.0001f)
+        assertEquals(0, CutieKatProgression.xpNeededForNextLevel(maxTotalXp))
+        assertEquals(0, CutieKatProgression.xpIntoCurrentLevel(maxTotalXp))
+
+        val seenTitleIndices = (1..100).map { lvl ->
+            val idx = CutieKatProgression.bondTitleIndexForLevel(lvl)
+            org.junit.Assert.assertTrue("Bond title must be non-blank for Lv $lvl", CutieKatProgression.bondTitleForLevel(lvl).isNotBlank())
+            org.junit.Assert.assertTrue("Coin bonus must be positive at Lv $lvl", CutieKatProgression.levelUpCoinBonus(lvl) >= 5)
+            idx
+        }
+        assertEquals((1..15).toList(), seenTitleIndices.distinct())
+    }
+
+    @Test
+    fun sessionMood_isDeterministicAndRoundTripsSafelyAcrossRotationSaveableState() {
+        for (day in listOf(1, 42, 180, 347, 365)) {
+            for (seed in listOf(1, 77, 420, 998)) {
+                val first = CutieKatProgression.sessionMood(day, seed)
+                val second = CutieKatProgression.sessionMood(day, seed)
+                assertEquals("Same day+seed must produce stable mood across recreations", first, second)
+            }
+        }
+        CatMood.entries.forEach { mood ->
+            val savedName = mood.name
+            val restored = CatMood.entries.firstOrNull { it.name == savedName }
+            assertEquals("Mood $mood must survive saveable name round-trip unchanged", mood, restored)
         }
     }
 }

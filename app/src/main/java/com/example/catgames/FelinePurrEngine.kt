@@ -297,6 +297,8 @@ object CozyPurrEngine {
             isCurrentActionSound = isActionSound
             if (playing) return
             playing = true
+            // Reuse a still-fading purr thread instead of resetting shared DSP state mid-stream.
+            if (workerThread?.isAlive == true) return
             val thread = Thread({
                 runStreamLoop()
             }, "CozyPurrThread").apply {
@@ -322,7 +324,6 @@ object CozyPurrEngine {
             activeUntilMs = 0L
             isCurrentActionSound = false
             playing = false
-            workerThread = null
         }
     }
 
@@ -388,8 +389,10 @@ object CozyPurrEngine {
             // Gracefully silence if device audio state changes
         } finally {
             synchronized(lock) {
-                playing = false
-                workerThread = null
+                if (workerThread === Thread.currentThread()) {
+                    playing = false
+                    workerThread = null
+                }
             }
             runCatching { track.stop() }
             runCatching { track.release() }
