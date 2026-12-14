@@ -479,7 +479,7 @@ class CatDoublerStateTest {
             "SecretCatalog validation failed: ${validationErrors.joinToString("; ")}",
             validationErrors.isEmpty()
         )
-        org.junit.Assert.assertEquals(135, SecretCatalog.allSecrets.size)
+        org.junit.Assert.assertEquals(136, SecretCatalog.allSecrets.size)
         org.junit.Assert.assertEquals(6, SecretRarity.entries.size)
         org.junit.Assert.assertEquals(11, SecretCategory.entries.size)
         org.junit.Assert.assertTrue(SecretRarity.MYTHICAL.isPrismatic)
@@ -513,7 +513,7 @@ class CatDoublerStateTest {
             "Royal Explorer", "Banner Watcher", "Castle Champion", "Royal Guard",
             "Ancient Pawprint", "Heir to the Throne", "Palace Legend", "Crown of Furrballs",
             "Royal Coronation", "True Ruler of the Palace", "Moonlit Chandelier", "Sakura Court Waltz",
-            "Velvet Court Play Bow",
+            "Velvet Court Play Bow", "Crimson Carpet Wool Roll",
             "Birdwatcher's Paradise", "Visitor from the Stars",
             "Cedar Breeze Napper", "Stardust Lookout", "Lantern-Lit Tail Chase",
             "Rooftop Bunny Hops",
@@ -534,16 +534,16 @@ class CatDoublerStateTest {
         // Progress math
         val summary = SecretCatalog.progressSummary(discovered)
         org.junit.Assert.assertEquals(2, summary.foundCount)
-        org.junit.Assert.assertEquals(135, summary.totalCount)
-        org.junit.Assert.assertEquals(133, summary.remainingCount)
+        org.junit.Assert.assertEquals(136, summary.totalCount)
+        org.junit.Assert.assertEquals(134, summary.remainingCount)
         org.junit.Assert.assertEquals(1, summary.discoveredByRarity[SecretRarity.COMMON])
         org.junit.Assert.assertEquals(1, summary.discoveredByRarity[SecretRarity.MYTHICAL])
         org.junit.Assert.assertEquals(0, summary.discoveredByRarity[SecretRarity.LEGENDARY])
 
-        // All view shows 2 discovered + 133 uniform undiscovered placeholders
+        // All view shows 2 discovered + 134 uniform undiscovered placeholders
         val allView = SecretCatalog.filterForJournal(discovered, records, SecretStatusFilter.ALL, null, null)
         org.junit.Assert.assertEquals(2, allView.discoveredSecrets.size)
-        org.junit.Assert.assertEquals(133, allView.undiscoveredPlaceholderCount)
+        org.junit.Assert.assertEquals(134, allView.undiscoveredPlaceholderCount)
         org.junit.Assert.assertFalse(allView.hiddenDueToSpoilerSafeFilter)
 
         // Filtering by Mythical MUST show ONLY discovered Mythical secrets and ZERO locked placeholders!
@@ -766,6 +766,7 @@ class CatDoublerStateTest {
         run(SecretEvent.HideAndSeekFound(0), HouseRoom.ROYAL_CASTLE, acc = CatAccessory.KING_CROWN, weather = WorldWeather.FULL_MOON)
         run(SecretEvent.ActionTriggered(PetAction.ROYAL_STRETCH), HouseRoom.ROYAL_CASTLE, weather = WorldWeather.GOLDEN_HOUR, lampOn = true, acc = CatAccessory.SAKURA_RIBBON)
         run(SecretEvent.ActionTriggered(PetAction.PLAY_BOW), HouseRoom.ROYAL_CASTLE, lampOn = true)
+        run(SecretEvent.ActionTriggered(PetAction.CATCH_BALL), HouseRoom.ROYAL_CASTLE, weather = WorldWeather.SUNNY_BREEZE, night = false)
 
         // ===== 5. OUTDOOR CATIO (19) =====
         run(SecretEvent.ActionTriggered(PetAction.CATIO_TUBE), HouseRoom.OUTDOOR_CATIO)

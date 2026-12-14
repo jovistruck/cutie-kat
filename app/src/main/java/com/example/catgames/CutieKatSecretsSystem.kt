@@ -300,6 +300,7 @@ object SecretIds {
     const val CP_MOONLIT_CHANDELIER = "cp_moonlit_chandelier"
     const val CP_SAKURA_COURT_WALTZ = "cp_sakura_court_waltz"
     const val CP_VELVET_PLAY_BOW = "cp_velvet_play_bow"
+    const val CP_CRIMSON_CARPET_WOOL = "cp_crimson_carpet_wool"
 
     // ===== OUTDOOR CATIO (19) =====
     const val OC_SKYWAY_STROLLER = "oc_skyway_stroller"
@@ -1457,6 +1458,17 @@ object SecretCatalog {
             description = "Dropped into a playful front-paw bow on the plush velvet carpet beneath the glowing Grand Cat Palace chandelier, puff-tail wagging like a royal court jester!",
             rarity = SecretRarity.UNCOMMON,
             categories = setOf(SecretCategory.BEHAVIOUR, SecretCategory.ROOM),
+            area = SecretArea.CAT_PALACE,
+            rewardAffection = 20,
+            rewardCoins = 14
+        ),
+        SecretDefinition(
+            id = SecretIds.CP_CRIMSON_CARPET_WOOL,
+            title = "Crimson Carpet Wool Roll",
+            emoji = "🧶",
+            description = "Batted and tumbled after a rolling wool ball across the Grand Cat Palace's crimson velvet carpet beneath a sunlit daytime breeze!",
+            rarity = SecretRarity.UNCOMMON,
+            categories = setOf(SecretCategory.TOY, SecretCategory.ROOM, SecretCategory.BEHAVIOUR),
             area = SecretArea.CAT_PALACE,
             rewardAffection = 20,
             rewardCoins = 14
@@ -2943,6 +2955,12 @@ object SecretEngine {
                         }
                         if (action == PetAction.PLAY_BOW && ctx.isLampOn) {
                             tryUnlock(SecretIds.CP_VELVET_PLAY_BOW)
+                        }
+                        if (action == PetAction.CATCH_BALL &&
+                            ctx.weather == WorldWeather.SUNNY_BREEZE &&
+                            !ctx.isNightSky
+                        ) {
+                            tryUnlock(SecretIds.CP_CRIMSON_CARPET_WOOL)
                         }
                     }
 
