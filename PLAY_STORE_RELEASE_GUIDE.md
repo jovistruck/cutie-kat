@@ -1,6 +1,6 @@
 # Furrballs — Google Play Store Release Guide
 
-This checklist covers everything needed to upload and publish **Furrballs** (`io.github.jovistruck.cutiekat`) on Google Play Console.
+This checklist covers everything needed to upload and publish **Furrballs** (`io.github.jovistruck.furrballs`) on Google Play Console.
 
 ---
 
@@ -8,7 +8,7 @@ This checklist covers everything needed to upload and publish **Furrballs** (`io
 
 | Setting | Value |
 | --- | --- |
-| **Application ID** | `io.github.jovistruck.cutiekat` |
+| **Application ID** | `io.github.jovistruck.furrballs` |
 | **Version Name** | `1.0.0` |
 | **Version Code** | `1` |
 | **Min SDK / Target SDK** | `24` (Android 7.0) / `36` |
@@ -17,7 +17,7 @@ This checklist covers everything needed to upload and publish **Furrballs** (`io
 | **Code Shrinking & Resource Shrinking** | Enabled (`isMinifyEnabled = true`, `isShrinkResources = true`) |
 | **Cleartext HTTP Traffic** | Disabled (`network_security_config.xml` + `usesCleartextTraffic="false"`) |
 | **Supported App Locales** | 18 languages declared in `app/src/main/res/xml/locales_config.xml` |
-| **Content & OTA Readiness** | 134 built-in secrets + live OTA feed (`live_secrets` branch), 7 rotating seasonal themes (`remote/seasonal_theme_config.json`), Warm Cosy UI Palette (`#F8F5F0` / `#F2ECE3` / `#FFFDF9`) |
+| **Content & OTA Readiness** | 142 built-in secrets + live OTA feed (`live-secrets` branch), 7 rotating seasonal themes (`remote/seasonal_theme_config.json`), Warm Cozy UI Palette (`#F8F5F0` / `#F2ECE3` / `#FFFDF9`) |
 
 ---
 
@@ -65,7 +65,7 @@ $gradle = "C:\Users\Ari\.gradle\wrapper\dists\gradle-9.6.0-bin\42k10rwplmzkhuboz
 ### A. Privacy Policy URL
 After pushing `PRIVACY_POLICY.md` to `main`, use:
 ```text
-https://github.com/jovistruck/cutie-kat/blob/main/PRIVACY_POLICY.md
+https://github.com/jovistruck/furrballs/blob/main/PRIVACY_POLICY.md
 ```
 *(Or the raw/GitHub Pages URL if preferred.)*
 
@@ -95,15 +95,15 @@ https://github.com/jovistruck/cutie-kat/blob/main/PRIVACY_POLICY.md
 
 ---
 
-## 5. Store Listing Graphic Assets Checklist
+## 5. Store Listing Graphic Assets & Copy Checklist
 
-Ready-to-upload assets are included in `store_assets/`:
+Ready-to-upload graphic assets and copy are included in `store_assets/`:
 - **App Icon (`512 × 512 px` PNG):** `store_assets/furrballs_play_store_icon_512.png`
 - **Feature Graphic (`1024 × 500 px` PNG):** `store_assets/furrballs_feature_graphic_1024x500.png`
-- **Phone Screenshots:**
-  - `store_assets/screenshots/01_home_screen.png`
-  - `store_assets/screenshots/02_pet_mode_living_room.png`
-  - `store_assets/screenshots/03_cat_tv_lounge.png`
-  - `store_assets/screenshots/04_secrets_journal.png`
-  - `store_assets/screenshots/05_hide_and_seek.png`
-- **7-inch & 10-inch Tablet Screenshots** (recommended if targeting tablet listings).
+- **Phone Screenshots (`1080 × 2160 px` PNG, `2:1` aspect ratio):**
+  - `store_assets/screenshots/01_home_screen.png` (Home Screen)
+  - `store_assets/screenshots/02_pet_mode_living_room.png` (Pet Mode — Cozy Living Room)
+  - `store_assets/screenshots/03_cat_tv_lounge.png` (Cat TV Lounge)
+  - `store_assets/screenshots/04_secrets_journal.png` (Secrets Journal)
+- **Store Listing Copy & Play Console Form Answers:** `store_assets/PLAY_STORE_LISTING.md`
+- **7-inch & 10-inch Tablet Screenshots** (optional, recommended if targeting dedicated tablet store listings).

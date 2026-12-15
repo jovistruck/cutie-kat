@@ -1,9 +1,9 @@
 # Privacy Policy for Furrballs
 
 **Effective Date:** December 12, 2026  
-**Application ID:** `io.github.jovistruck.cutiekat`  
+**Application ID:** `io.github.jovistruck.furrballs`  
 **Developer:** jovistruck  
-**Contact / Support:** https://github.com/jovistruck/cutie-kat/issues
+**Contact / Support:** https://github.com/jovistruck/furrballs/issues
 
 ---
 
@@ -27,7 +27,7 @@ Furrballs contains **no third-party advertising SDKs**, **no analytics SDKs**, *
 Your game progress and preferences are stored locally on your device in Android `SharedPreferences` (`cutie_kat_prefs`), including:
 
 - Selected cat breed, nickname, colors, accessories, and room customization
-- Paw coins, affection XP, discovered secrets, stickers, and toy interaction counts
+- Paw Coins, affection XP, discovered secrets, stickers, and toy interaction counts
 - Selected display language and sound preference
 - Cached copies of the remote seasonal theme configuration and live secrets catalog for offline play
 
@@ -38,11 +38,11 @@ If Android Auto Backup or device-to-device transfer is enabled in your Android s
 Furrballs requests the Android `INTERNET` permission solely to fetch two static, read-only JSON configuration files over **HTTPS** (cleartext HTTP traffic is disabled):
 
 1. **Seasonal Theme Schedule:**  
-   `https://raw.githubusercontent.com/jovistruck/cutie-kat/main/remote/seasonal_theme_config.json`
+   `https://raw.githubusercontent.com/jovistruck/furrballs/main/remote/seasonal_theme_config.json`
 2. **Live Secrets Catalog:**  
-   `https://raw.githubusercontent.com/jovistruck/cutie-kat/live-secrets/live_secrets.json`
+   `https://raw.githubusercontent.com/jovistruck/furrballs/live-secrets/live_secrets.json`
 
-These requests are standard anonymous HTTP GET requests that do not attach user IDs, device IDs, cookies, or gameplay data. As with any standard HTTPS connection, GitHub's content delivery servers may temporarily process standard network metadata (such as your IP address and request timestamp) to serve the file.
+These requests are standard anonymous HTTPS GET requests that do not attach user IDs, device IDs, cookies, or gameplay data. As with any standard HTTPS connection, GitHub's content delivery servers may temporarily process standard network metadata (such as your IP address and request timestamp) to serve the file.
 
 ## 5. Children's Privacy
 
@@ -55,4 +55,4 @@ If Furrballs adds features in the future that handle data differently, this Priv
 ## 7. Contact
 
 If you have questions about this Privacy Policy, please open an issue at:  
-https://github.com/jovistruck/cutie-kat/issues
+https://github.com/jovistruck/furrballs/issues

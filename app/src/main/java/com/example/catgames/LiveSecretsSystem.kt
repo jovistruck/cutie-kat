@@ -10,7 +10,7 @@ import java.util.Locale
 
 object LiveSecretsConfig {
     const val FEED_URL =
-        "https://raw.githubusercontent.com/jovistruck/cutie-kat/live-secrets/live_secrets.json"
+        "https://raw.githubusercontent.com/jovistruck/furrballs/live-secrets/live_secrets.json"
     const val POLL_INTERVAL_MS = 60L * 60L * 1000L
     const val CONNECT_TIMEOUT_MS = 8_000
     const val READ_TIMEOUT_MS = 8_000

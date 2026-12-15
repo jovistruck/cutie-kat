@@ -37,7 +37,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "io.github.jovistruck.cutiekat"
+        applicationId = "io.github.jovistruck.furrballs"
         minSdk = 24
         targetSdk = 36
         versionCode = 1

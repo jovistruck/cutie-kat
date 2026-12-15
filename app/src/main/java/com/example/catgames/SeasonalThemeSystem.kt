@@ -300,7 +300,7 @@ object SeasonalScheduleEvaluator {
 
 object SeasonalThemeConfig {
     const val FEED_URL =
-        "https://raw.githubusercontent.com/jovistruck/cutie-kat/main/remote/seasonal_theme_config.json"
+        "https://raw.githubusercontent.com/jovistruck/furrballs/main/remote/seasonal_theme_config.json"
     const val POLL_INTERVAL_MS = 60L * 60L * 1000L
     const val SCHEDULE_RECHECK_INTERVAL_MS = 15L * 60L * 1000L
     const val CONNECT_TIMEOUT_MS = 8_000
