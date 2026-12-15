@@ -250,6 +250,7 @@ object SecretIds {
     const val BR_DREAM_REALM_VISITOR = "br_dream_realm_visitor"
     const val BR_BEDTIME_MILK = "br_bedtime_milk"
     const val BR_STARLIT_GREEBLE_WATCH = "br_starlit_greeble_watch"
+    const val BR_RAINY_LOFT_PERCH = "br_rainy_loft_perch"
 
     // ===== GARDEN SUNROOM (22) =====
     const val GS_SUNBATHING_EXPERT = "gs_sunbathing_expert"
@@ -931,6 +932,17 @@ object SecretCatalog {
             description = "Sat wide-eyed facing a darkened Bedroom corner under a starry night sky, intently tracking invisible midnight sprites!",
             rarity = SecretRarity.RARE,
             categories = setOf(SecretCategory.BEHAVIOUR, SecretCategory.ROOM, SecretCategory.EASTER_EGG),
+            area = SecretArea.BEDROOM,
+            rewardAffection = 24,
+            rewardCoins = 16
+        ),
+        SecretDefinition(
+            id = SecretIds.BR_RAINY_LOFT_PERCH,
+            title = "Rainy Loft Perch",
+            emoji = "🪟",
+            description = "Perched beside the glowing bedside lamp in the Sunny Bedroom, gazing out the window as soft rain traced the misty glass.",
+            rarity = SecretRarity.RARE,
+            categories = setOf(SecretCategory.ROOM, SecretCategory.SEASONAL, SecretCategory.BEHAVIOUR),
             area = SecretArea.BEDROOM,
             rewardAffection = 24,
             rewardCoins = 16
@@ -2929,6 +2941,12 @@ object SecretEngine {
                         }
                         if (action == PetAction.STARE_AT_NOTHING && !ctx.isLampOn && ctx.isNightSky) {
                             tryUnlock(SecretIds.BR_STARLIT_GREEBLE_WATCH)
+                        }
+                        if (action == PetAction.WINDOW_GAZE &&
+                            ctx.weather == WorldWeather.GENTLE_RAIN &&
+                            ctx.isLampOn
+                        ) {
+                            tryUnlock(SecretIds.BR_RAINY_LOFT_PERCH)
                         }
                     }
 
