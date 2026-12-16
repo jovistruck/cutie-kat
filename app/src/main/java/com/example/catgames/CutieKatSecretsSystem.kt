@@ -250,6 +250,7 @@ object SecretIds {
     const val BR_DREAM_REALM_VISITOR = "br_dream_realm_visitor"
     const val BR_BEDTIME_MILK = "br_bedtime_milk"
     const val BR_STARLIT_GREEBLE_WATCH = "br_starlit_greeble_watch"
+    const val BR_BEDTIME_QUILT_YAWN = "br_bedtime_quilt_yawn"
 
     // ===== GARDEN SUNROOM (22) =====
     const val GS_SUNBATHING_EXPERT = "gs_sunbathing_expert"
@@ -934,6 +935,17 @@ object SecretCatalog {
             area = SecretArea.BEDROOM,
             rewardAffection = 24,
             rewardCoins = 16
+        ),
+        SecretDefinition(
+            id = SecretIds.BR_BEDTIME_QUILT_YAWN,
+            title = "Bedtime Quilt Yawn",
+            emoji = "🥱",
+            description = "Curled atop the cozy Bedroom patchwork quilt for a big, sleepy yawn beside the glowing bedside lamp beneath a starry night sky!",
+            rarity = SecretRarity.UNCOMMON,
+            categories = setOf(SecretCategory.BEHAVIOUR, SecretCategory.ROOM),
+            area = SecretArea.BEDROOM,
+            rewardAffection = 20,
+            rewardCoins = 14
         ),
 
         // =========================================================================
@@ -2929,6 +2941,9 @@ object SecretEngine {
                         }
                         if (action == PetAction.STARE_AT_NOTHING && !ctx.isLampOn && ctx.isNightSky) {
                             tryUnlock(SecretIds.BR_STARLIT_GREEBLE_WATCH)
+                        }
+                        if (action == PetAction.BIG_YAWN && ctx.isLampOn && ctx.isNightSky) {
+                            tryUnlock(SecretIds.BR_BEDTIME_QUILT_YAWN)
                         }
                     }
 
