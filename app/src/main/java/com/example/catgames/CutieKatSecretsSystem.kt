@@ -224,6 +224,7 @@ object SecretIds {
     const val LR_GHOST_OF_SOFA = "lr_ghost_of_sofa"
     const val LR_RAINY_LAMP_CUDDLE = "lr_rainy_lamp_cuddle"
     const val LR_SAKURA_CUSHION_BISCUITS = "lr_sakura_cushion_biscuits"
+    const val LR_MOONLIT_ROOFTOP_GAZE = "lr_moonlit_rooftop_gaze"
 
     // ===== BEDROOM (22) =====
     const val BR_UNDER_THE_BED = "br_under_the_bed"
@@ -655,6 +656,17 @@ object SecretCatalog {
             area = SecretArea.LIVING_ROOM,
             rewardAffection = 26,
             rewardCoins = 18
+        ),
+        SecretDefinition(
+            id = SecretIds.LR_MOONLIT_ROOFTOP_GAZE,
+            title = "Moonlit Rooftop Gaze",
+            emoji = "🌃",
+            description = "Gazed quietly out the darkened Living Room window at the silvery Yanaka rooftops bathed in luminous Full Moon light.",
+            rarity = SecretRarity.RARE,
+            categories = setOf(SecretCategory.BEHAVIOUR, SecretCategory.ROOM, SecretCategory.EVENT),
+            area = SecretArea.LIVING_ROOM,
+            rewardAffection = 24,
+            rewardCoins = 16
         ),
 
         // =========================================================================
@@ -2864,6 +2876,12 @@ object SecretEngine {
                             (ctx.weather == WorldWeather.SUNNY_BREEZE || ctx.weather == WorldWeather.GOLDEN_HOUR)
                         ) {
                             tryUnlock(SecretIds.LR_SAKURA_CUSHION_BISCUITS)
+                        }
+                        if (action == PetAction.WINDOW_GAZE &&
+                            ctx.weather == WorldWeather.FULL_MOON &&
+                            !ctx.isLampOn
+                        ) {
+                            tryUnlock(SecretIds.LR_MOONLIT_ROOFTOP_GAZE)
                         }
                     }
 
