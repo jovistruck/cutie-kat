@@ -277,6 +277,7 @@ object SecretIds {
     const val GS_MOONBEAM_CONSERVATORY = "gs_moonbeam_conservatory"
     const val GS_SUNLIT_YAWN = "gs_sunlit_yawn"
     const val GS_SUNBEAM_MOTE_PAWS = "gs_sunbeam_mote_paws"
+    const val GS_RAINLIT_FERN_SNIFF = "gs_rainlit_fern_sniff"
 
     // ===== CAT PALACE (18) =====
     const val CP_THRONE_TESTER = "cp_throne_tester"
@@ -1219,6 +1220,17 @@ object SecretCatalog {
             description = "Batted playfully with soft paws at golden dust motes drifting through the daytime Garden Sunroom sunbeams!",
             rarity = SecretRarity.UNCOMMON,
             categories = setOf(SecretCategory.BEHAVIOUR, SecretCategory.ROOM, SecretCategory.SEASONAL),
+            area = SecretArea.GARDEN_SUNROOM,
+            rewardAffection = 20,
+            rewardCoins = 14
+        ),
+        SecretDefinition(
+            id = SecretIds.GS_RAINLIT_FERN_SNIFF,
+            title = "Rainlit Fern Sniff",
+            emoji = "🌿",
+            description = "Sniffed around the dewy ferns and potted greenery in the Garden Sunroom beside the warm glowing post lamp while soft Kyoto rain pattered on the glass!",
+            rarity = SecretRarity.UNCOMMON,
+            categories = setOf(SecretCategory.EXPLORATION, SecretCategory.ROOM, SecretCategory.SEASONAL),
             area = SecretArea.GARDEN_SUNROOM,
             rewardAffection = 20,
             rewardCoins = 14
@@ -3007,6 +3019,12 @@ object SecretEngine {
                             !ctx.isWindowNight
                         ) {
                             tryUnlock(SecretIds.GS_SUNBEAM_MOTE_PAWS)
+                        }
+                        if (action == PetAction.INVESTIGATE_FURNITURE &&
+                            ctx.weather == WorldWeather.GENTLE_RAIN &&
+                            ctx.isLampOn
+                        ) {
+                            tryUnlock(SecretIds.GS_RAINLIT_FERN_SNIFF)
                         }
                     }
 
