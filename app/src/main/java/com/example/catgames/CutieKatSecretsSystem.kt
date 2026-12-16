@@ -302,6 +302,7 @@ object SecretIds {
     const val CP_VELVET_PLAY_BOW = "cp_velvet_play_bow"
     const val CP_RAINDROP_COURT_WATCH = "cp_raindrop_court_watch"
     const val CP_CHANDELIER_SHADOW_GLANCE = "cp_chandelier_shadow_glance"
+    const val CP_GILDED_KEEPSAKE_TOUR = "cp_gilded_keepsake_tour"
 
     // ===== OUTDOOR CATIO (19) =====
     const val OC_SKYWAY_STROLLER = "oc_skyway_stroller"
@@ -1487,6 +1488,17 @@ object SecretCatalog {
             description = "Glanced playfully back over her shoulder at her own flickering tail shadow beneath the glowing Grand Cat Palace chandelier on a starry night!",
             rarity = SecretRarity.RARE,
             categories = setOf(SecretCategory.BEHAVIOUR, SecretCategory.ROOM, SecretCategory.EVENT),
+            area = SecretArea.CAT_PALACE,
+            rewardAffection = 24,
+            rewardCoins = 16
+        ),
+        SecretDefinition(
+            id = SecretIds.CP_GILDED_KEEPSAKE_TOUR,
+            title = "Gilded Keepsake Tour",
+            emoji = "🏅",
+            description = "Sniffed along the crimson velvet drapes and gleaming keepsake plaques of the Grand Cat Palace beneath the lit golden chandelier at Golden Hour!",
+            rarity = SecretRarity.RARE,
+            categories = setOf(SecretCategory.EXPLORATION, SecretCategory.ROOM, SecretCategory.BEHAVIOUR),
             area = SecretArea.CAT_PALACE,
             rewardAffection = 24,
             rewardCoins = 16
@@ -3071,6 +3083,12 @@ object SecretEngine {
                         }
                         if (action == PetAction.LOOK_BEHIND && ctx.isLampOn && ctx.isNightSky) {
                             tryUnlock(SecretIds.CP_CHANDELIER_SHADOW_GLANCE)
+                        }
+                        if (action == PetAction.INVESTIGATE_FURNITURE &&
+                            ctx.weather == WorldWeather.GOLDEN_HOUR &&
+                            ctx.isLampOn
+                        ) {
+                            tryUnlock(SecretIds.CP_GILDED_KEEPSAKE_TOUR)
                         }
                     }
 
